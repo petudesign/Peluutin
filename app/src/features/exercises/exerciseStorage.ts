@@ -22,10 +22,26 @@ export interface ExerciseBackupData {
 }
 
 function parseSavedExercise(value: unknown): SavedExercise | null {
-  if (!isRecord(value) || typeof value.id !== "string" || typeof value.teamId !== "string" || typeof value.name !== "string"
-    || typeof value.createdAt !== "string" || typeof value.updatedAt !== "string") return null;
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.teamId !== "string" ||
+    typeof value.name !== "string" ||
+    typeof value.createdAt !== "string" ||
+    typeof value.updatedAt !== "string"
+  )
+    return null;
   const draft = normalizeExerciseDraft(value.draft);
-  return draft && { id: value.id, teamId: value.teamId, name: value.name, draft, createdAt: value.createdAt, updatedAt: value.updatedAt };
+  return (
+    draft && {
+      id: value.id,
+      teamId: value.teamId,
+      name: value.name,
+      draft,
+      createdAt: value.createdAt,
+      updatedAt: value.updatedAt,
+    }
+  );
 }
 
 const parseSavedExercises = (value: unknown): SavedExercise[] =>
@@ -87,7 +103,7 @@ export function exerciseDraftContentKey(draft: ExerciseDraft): string {
 
 export function collectExerciseBackup(teamIds: string[]): ExerciseBackupData {
   const drafts: Record<string, ExerciseDraft> = {};
-  teamIds.forEach(teamId => {
+  teamIds.forEach((teamId) => {
     const draft = readStoredExerciseDraft(teamId);
     if (draft) drafts[teamId] = draft;
   });
@@ -114,7 +130,9 @@ export function restoreExerciseBackup(data: ExerciseBackupData): void {
       const key = localStorage.key(index);
       if (key?.startsWith(`${EXERCISE_DRAFT_STORAGE_KEY}-`) && !key.endsWith("-unreadable")) draftKeys.push(key);
     }
-  } catch { /* Storage is unavailable; the writes below report it. */ }
+  } catch {
+    /* Storage is unavailable; the writes below report it. */
+  }
   draftKeys.forEach(removeStorage);
   Object.entries(data.drafts).forEach(([teamId, draft]) => writeStoredExerciseDraft(teamId, draft));
   saveSavedExercises(data.savedExercises);

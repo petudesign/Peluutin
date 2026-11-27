@@ -2,7 +2,18 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { buildMatchXlsx } from "./export.js";
 import { createFormation, reorderLineup, preferredFormation } from "./formation.js";
 import { cleanName, FORMATION_MAX_LENGTH, MAX_FORMATIONS_PER_TEAM_SIZE, NAME_MAX_LENGTH } from "./storage.js";
-import type { ActiveMatch, Formation, MatchRecord, PlayerId, ScheduledMatch, Score, Sport, Team, TeamSize, Venue } from "./types";
+import type {
+  ActiveMatch,
+  Formation,
+  MatchRecord,
+  PlayerId,
+  ScheduledMatch,
+  Score,
+  Sport,
+  Team,
+  TeamSize,
+  Venue,
+} from "./types";
 import { MatchHeader } from "./components/MatchHeader";
 import { MobileNav } from "./components/MobileNav";
 import { Onboarding } from "./components/Onboarding";
@@ -26,7 +37,9 @@ import { analytics } from "./analytics";
 import type { PeluutinBackup } from "./data/backup";
 import { DEFAULT_SPORT, getSport, isSport, SPORT_STORAGE_KEY, teamSizeFor } from "./sports";
 
-const ExercisePlanner = lazy(() => import("./features/exercises/ExercisePlanner.js").then((module) => ({ default: module.ExercisePlanner })));
+const ExercisePlanner = lazy(() =>
+  import("./features/exercises/ExercisePlanner.js").then((module) => ({ default: module.ExercisePlanner })),
+);
 
 const defaultFormations: Formation[] = [
   [8, "2–3–2"],
@@ -43,19 +56,27 @@ const defaultFormations: Formation[] = [
 const initialTeams = matchRepository.loadTeams(defaultFormations);
 const storedSport = readStorage(SPORT_STORAGE_KEY);
 const initialSport: Sport = isSport(storedSport) ? storedSport : DEFAULT_SPORT;
-const initialActiveMatch = matchRepository.loadActiveMatch(initialSport, initialTeams.filter((team) => team.sport === initialSport).map((team) => team.id));
+const initialActiveMatch = matchRepository.loadActiveMatch(
+  initialSport,
+  initialTeams.filter((team) => team.sport === initialSport).map((team) => team.id),
+);
 const initialScheduledMatches = matchRepository.loadScheduledMatches();
-const initialTeam = initialTeams.find((team) => team.sport === initialSport && team.id === initialActiveMatch?.teamId)
-  || initialTeams.find((team) => team.sport === initialSport)
-  || null;
+const initialTeam =
+  initialTeams.find((team) => team.sport === initialSport && team.id === initialActiveMatch?.teamId) ||
+  initialTeams.find((team) => team.sport === initialSport) ||
+  null;
 const restoredMatch = initialActiveMatch?.teamId === initialTeam?.id ? initialActiveMatch : null;
 
 const formatTime = (seconds: number) =>
   `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
 export function App() {
-  const [activeFeature, setActiveFeature] = useState<"matches" | "exercises">(() => window.location.hash === "#harjoitteet" || window.location.hash.startsWith("#harjoite=") ? "exercises" : "matches");
-  const [theme, setTheme] = useState<"light" | "dark">(() => readStorage("peluutin-theme") === "dark" ? "dark" : "light");
+  const [activeFeature, setActiveFeature] = useState<"matches" | "exercises">(() =>
+    window.location.hash === "#harjoitteet" || window.location.hash.startsWith("#harjoite=") ? "exercises" : "matches",
+  );
+  const [theme, setTheme] = useState<"light" | "dark">(() =>
+    readStorage("peluutin-theme") === "dark" ? "dark" : "light",
+  );
   const [teams, setTeams] = useState(initialTeams);
   const [sport, setSport] = useState<Sport>(initialSport);
   const [teamId, setTeamId] = useState(initialTeam?.id || "");
@@ -80,7 +101,9 @@ export function App() {
   const [opponentDraft, setOpponentDraft] = useState("");
   const [venue, setVenue] = useState(restoredMatch?.venue || "home");
   const [venueDraft, setVenueDraft] = useState<Venue>("home");
-  const [activePlayerIds, setActivePlayerIds] = useState(restoredMatch?.activePlayerIds || initialTeam?.players.map((player) => player.id) || []);
+  const [activePlayerIds, setActivePlayerIds] = useState(
+    restoredMatch?.activePlayerIds || initialTeam?.players.map((player) => player.id) || [],
+  );
   const [activePlayerDraft, setActivePlayerDraft] = useState(initialTeam?.players.map((player) => player.id) || []);
   const [teamNameDraft, setTeamNameDraft] = useState(initialTeam?.name || "");
   const [newTeamName, setNewTeamName] = useState("");
@@ -88,9 +111,15 @@ export function App() {
   const [newFormationName, setNewFormationName] = useState("");
   const [newFormationTeamSize, setNewFormationTeamSize] = useState<TeamSize>(8);
   const [historyNotice, setHistoryNotice] = useState("");
-  const [formation, setFormation] = useState(restoredMatch?.formation || (initialTeam && preferredFormation(initialTeam)?.id) || defaultFormations[0].id);
-  const initialFormation = initialTeam?.formations?.find((item) => item.id === restoredMatch?.formation) || (initialTeam ? preferredFormation(initialTeam) : undefined);
-  const [lineup, setLineup] = useState(restoredMatch?.lineup || initialTeam?.players.slice(0, initialFormation?.slots.length || 8).map((p) => p.id) || []);
+  const [formation, setFormation] = useState(
+    restoredMatch?.formation || (initialTeam && preferredFormation(initialTeam)?.id) || defaultFormations[0].id,
+  );
+  const initialFormation =
+    initialTeam?.formations?.find((item) => item.id === restoredMatch?.formation) ||
+    (initialTeam ? preferredFormation(initialTeam) : undefined);
+  const [lineup, setLineup] = useState(
+    restoredMatch?.lineup || initialTeam?.players.slice(0, initialFormation?.slots.length || 8).map((p) => p.id) || [],
+  );
   const [selectedBenchIds, setSelectedBenchIds] = useState<PlayerId[]>([]);
   const [selectedFieldIndexes, setSelectedFieldIndexes] = useState<number[]>([]);
   const [seconds, setSeconds] = useState(restoredMatch?.seconds || 0);
@@ -98,13 +127,16 @@ export function App() {
   const [startedAt, setStartedAt] = useState(restoredMatch?.startedAt);
   const clockStartedAtRef = useRef<number | undefined>(undefined);
   const [score, setScore] = useState<Score>(restoredMatch?.score || [0, 0]);
-  const [minutes, setMinutes] = useState(restoredMatch?.minutes || Object.fromEntries((initialTeam?.players || []).map((p) => [p.id, 0])));
+  const [minutes, setMinutes] = useState(
+    restoredMatch?.minutes || Object.fromEntries((initialTeam?.players || []).map((p) => [p.id, 0])),
+  );
   const [goals, setGoals] = useState(restoredMatch?.goals || {});
   const [goalPrompt, setGoalPrompt] = useState<GoalPrompt | null>(null);
   const [scheduledMatches, setScheduledMatches] = useState<ScheduledMatch[]>(initialScheduledMatches);
   const [activeScheduledMatchId, setActiveScheduledMatchId] = useState(restoredMatch?.scheduledMatchId);
   const sportTeams = teams.filter((team) => team.sport === sport);
-  const visibleScheduledMatches = scheduledMatches.filter((match) => teams.find((team) => team.id === match.teamId)?.sport === sport)
+  const visibleScheduledMatches = scheduledMatches
+    .filter((match) => teams.find((team) => team.id === match.teamId)?.sport === sport)
     .filter((match) => isScheduledMatchVisible(match, activeScheduledMatchId));
 
   const homeTeam = teams.find((team) => team.id === teamId && team.sport === sport) || null;
@@ -116,22 +148,31 @@ export function App() {
   const activeRoster = roster.filter((player) => activePlayerIds.includes(player.id));
   const bench = activeRoster.filter((p) => !lineup.includes(p.id));
   const sportDefinition = getSport(sport);
-  const sportFormations = (homeTeam?.formations || defaultFormations).filter((item) => sportDefinition.teamSizes.includes(item.teamSize));
+  const sportFormations = (homeTeam?.formations || defaultFormations).filter((item) =>
+    sportDefinition.teamSizes.includes(item.teamSize),
+  );
   const teamFormations = sportFormations.map((item) => ({
     ...item,
     slots: createFormation(item.name, item.teamSize) || item.slots,
   }));
-  const settingsFormations = (settingsTeam?.formations || defaultFormations).filter((item) => sportDefinition.teamSizes.includes(item.teamSize)).map((item) => ({
-    ...item,
-    slots: createFormation(item.name, item.teamSize) || item.slots,
-  }));
+  const settingsFormations = (settingsTeam?.formations || defaultFormations)
+    .filter((item) => sportDefinition.teamSizes.includes(item.teamSize))
+    .map((item) => ({
+      ...item,
+      slots: createFormation(item.name, item.teamSize) || item.slots,
+    }));
   // The dialog's team is only a draft: the current match stays untouched until a new one is actually created.
   const newMatchTeam = sportTeams.find((team) => team.id === newMatchTeamId) || homeTeam;
-  const newMatchFormations = (newMatchTeam?.formations || defaultFormations).filter((item) => sportDefinition.teamSizes.includes(item.teamSize)).map((item) => ({
-    ...item,
-    slots: createFormation(item.name, item.teamSize) || item.slots,
-  }));
-  const activeFormation = teamFormations.find((item) => item.id === formation) || teamFormations.find((item) => item.slots.length === lineup.length) || teamFormations[0];
+  const newMatchFormations = (newMatchTeam?.formations || defaultFormations)
+    .filter((item) => sportDefinition.teamSizes.includes(item.teamSize))
+    .map((item) => ({
+      ...item,
+      slots: createFormation(item.name, item.teamSize) || item.slots,
+    }));
+  const activeFormation =
+    teamFormations.find((item) => item.id === formation) ||
+    teamFormations.find((item) => item.slots.length === lineup.length) ||
+    teamFormations[0];
   const slots = activeFormation?.slots || defaultFormations[0].slots;
   const selectedPlayers = selectedBenchIds.length
     ? selectedBenchIds.map((id) => byId[id]).filter(Boolean)
@@ -139,7 +180,8 @@ export function App() {
   const averageSeconds = activeRoster.length
     ? activeRoster.reduce((total, player) => total + (minutes[player.id] || 0), 0) / activeRoster.length
     : 0;
-  const matchHasActivity = seconds > 0 || score.some((value) => value > 0) || Object.values(goals).some((value) => value > 0);
+  const matchHasActivity =
+    seconds > 0 || score.some((value) => value > 0) || Object.values(goals).some((value) => value > 0);
 
   const clearPlayerSelection = () => {
     setSelectedBenchIds([]);
@@ -157,9 +199,14 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    const color = activeFeature === "exercises"
-      ? (theme === "dark" ? "#081217" : "#e7edef")
-      : (theme === "dark" ? "#0d1c25" : "#fcfdfd");
+    const color =
+      activeFeature === "exercises"
+        ? theme === "dark"
+          ? "#081217"
+          : "#e7edef"
+        : theme === "dark"
+          ? "#0d1c25"
+          : "#fcfdfd";
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
   }, [activeFeature, theme]);
 
@@ -168,7 +215,12 @@ export function App() {
   }, [activeFeature]);
 
   useEffect(() => {
-    const syncFeatureFromHash = () => setActiveFeature(window.location.hash === "#harjoitteet" || window.location.hash.startsWith("#harjoite=") ? "exercises" : "matches");
+    const syncFeatureFromHash = () =>
+      setActiveFeature(
+        window.location.hash === "#harjoitteet" || window.location.hash.startsWith("#harjoite=")
+          ? "exercises"
+          : "matches",
+      );
     window.addEventListener("hashchange", syncFeatureFromHash);
     return () => window.removeEventListener("hashchange", syncFeatureFromHash);
   }, []);
@@ -197,30 +249,71 @@ export function App() {
       matchRepository.saveActiveMatch(null, sport);
       return;
     }
-    matchRepository.saveActiveMatch({
-      scheduledMatchId: activeScheduledMatchId,
-      teamId: homeTeam.id,
-      opponent,
-      venue,
-      activePlayerIds,
-      formation,
-      lineup,
-      seconds,
-      score,
-      minutes,
-      goals,
-      clockRunning: running,
-      startedAt,
-    }, sport);
-  }, [matchCreated, matchEnded, activeScheduledMatchId, homeTeam, opponent, venue, activePlayerIds, formation, lineup, seconds, score, minutes, goals, running, startedAt, sport]);
+    matchRepository.saveActiveMatch(
+      {
+        scheduledMatchId: activeScheduledMatchId,
+        teamId: homeTeam.id,
+        opponent,
+        venue,
+        activePlayerIds,
+        formation,
+        lineup,
+        seconds,
+        score,
+        minutes,
+        goals,
+        clockRunning: running,
+        startedAt,
+      },
+      sport,
+    );
+  }, [
+    matchCreated,
+    matchEnded,
+    activeScheduledMatchId,
+    homeTeam,
+    opponent,
+    venue,
+    activePlayerIds,
+    formation,
+    lineup,
+    seconds,
+    score,
+    minutes,
+    goals,
+    running,
+    startedAt,
+    sport,
+  ]);
 
   useEffect(() => {
-    const modalOpen = settingsOpen || appSettingsOpen || newMatchOpen || gamesOpen || analyticsOpen || endMatchOpen || discardMatchOpen || resetClockOpen || deleteTeamOpen;
+    const modalOpen =
+      settingsOpen ||
+      appSettingsOpen ||
+      newMatchOpen ||
+      gamesOpen ||
+      analyticsOpen ||
+      endMatchOpen ||
+      discardMatchOpen ||
+      resetClockOpen ||
+      deleteTeamOpen;
     if (!modalOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previousOverflow; };
-  }, [settingsOpen, appSettingsOpen, newMatchOpen, gamesOpen, analyticsOpen, endMatchOpen, discardMatchOpen, resetClockOpen, deleteTeamOpen]);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [
+    settingsOpen,
+    appSettingsOpen,
+    newMatchOpen,
+    gamesOpen,
+    analyticsOpen,
+    endMatchOpen,
+    discardMatchOpen,
+    resetClockOpen,
+    deleteTeamOpen,
+  ]);
 
   useEffect(() => {
     if (!running || !startedAt) return;
@@ -235,14 +328,20 @@ export function App() {
       setSeconds(nextSeconds);
       setMinutes((current) => {
         const next = { ...current };
-        lineup.filter(Boolean).forEach((id) => { next[id] = (next[id] || 0) + delta; });
+        lineup.filter(Boolean).forEach((id) => {
+          next[id] = (next[id] || 0) + delta;
+        });
         return next;
       });
     };
     const timer = setInterval(syncClock, 1000);
     document.addEventListener("visibilitychange", syncClock);
     window.addEventListener("focus", syncClock);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", syncClock); window.removeEventListener("focus", syncClock); };
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", syncClock);
+      window.removeEventListener("focus", syncClock);
+    };
   }, [running, startedAt, seconds, lineup]);
 
   const activateTeam = (nextTeam: Team) => {
@@ -268,10 +367,18 @@ export function App() {
   const changeSport = (nextSport: Sport) => {
     if (nextSport === sport) return;
     const nextSportTeams = teams.filter((team) => team.sport === nextSport);
-    const nextMatch = matchRepository.loadActiveMatch(nextSport, nextSportTeams.map((team) => team.id));
+    const nextMatch = matchRepository.loadActiveMatch(
+      nextSport,
+      nextSportTeams.map((team) => team.id),
+    );
     const nextTeam = nextSportTeams.find((team) => team.id === nextMatch?.teamId) || nextSportTeams[0] || null;
-    const nextFormation = nextTeam?.formations?.find((item) => item.id === nextMatch?.formation) || (nextTeam ? preferredFormation(nextTeam) : undefined);
-    const nextLineup = nextMatch?.lineup || nextTeam?.players.slice(0, nextFormation?.slots.length || 8).map((player) => player.id) || [];
+    const nextFormation =
+      nextTeam?.formations?.find((item) => item.id === nextMatch?.formation) ||
+      (nextTeam ? preferredFormation(nextTeam) : undefined);
+    const nextLineup =
+      nextMatch?.lineup ||
+      nextTeam?.players.slice(0, nextFormation?.slots.length || 8).map((player) => player.id) ||
+      [];
     setSport(nextSport);
     setTeamId(nextTeam?.id || "");
     setSettingsTeamId(nextTeam?.id || "");
@@ -302,7 +409,9 @@ export function App() {
   const openSettingsForTeam = (nextTeam: Team) => {
     setSettingsTeamId(nextTeam.id);
     setTeamNameDraft(nextTeam.name);
-    setNewFormationTeamSize(teamSizeFor(nextTeam.sport, matchCreated && nextTeam.id === teamId ? activeFormation?.teamSize : null));
+    setNewFormationTeamSize(
+      teamSizeFor(nextTeam.sport, matchCreated && nextTeam.id === teamId ? activeFormation?.teamSize : null),
+    );
     setSettingsOpen(true);
   };
 
@@ -318,16 +427,22 @@ export function App() {
     if (selectedFieldIndexes.length) {
       const nextBenchIds = selectedBenchIds.includes(playerId)
         ? selectedBenchIds.filter((id) => id !== playerId)
-        : selectedBenchIds.length < selectedFieldIndexes.length ? [...selectedBenchIds, playerId] : selectedBenchIds;
+        : selectedBenchIds.length < selectedFieldIndexes.length
+          ? [...selectedBenchIds, playerId]
+          : selectedBenchIds;
       if (nextBenchIds.length === selectedFieldIndexes.length) {
         setLineup((current) => applyBatchSubstitution(current, nextBenchIds, selectedFieldIndexes));
         clearPlayerSelection();
       } else setSelectedBenchIds(nextBenchIds);
       return;
     }
-    setSelectedBenchIds((current) => current.includes(playerId)
-      ? current.filter((id) => id !== playerId)
-      : current.length < 5 ? [...current, playerId] : current);
+    setSelectedBenchIds((current) =>
+      current.includes(playerId)
+        ? current.filter((id) => id !== playerId)
+        : current.length < 5
+          ? [...current, playerId]
+          : current,
+    );
   };
 
   const selectFieldUnit = (fieldUnitId: string) => {
@@ -353,7 +468,9 @@ export function App() {
     }
     const nextIndexes = selectedFieldIndexes.includes(index)
       ? selectedFieldIndexes.filter((item) => item !== index)
-      : selectedFieldIndexes.length < (selectedBenchIds.length || 5) ? [...selectedFieldIndexes, index] : selectedFieldIndexes;
+      : selectedFieldIndexes.length < (selectedBenchIds.length || 5)
+        ? [...selectedFieldIndexes, index]
+        : selectedFieldIndexes;
 
     if (selectedBenchIds.length && nextIndexes.length === selectedBenchIds.length) {
       setLineup((current) => applyBatchSubstitution(current, selectedBenchIds, nextIndexes));
@@ -373,17 +490,25 @@ export function App() {
   };
 
   const updateCurrentTeam = (change: (team: Team) => Team) => {
-    setTeams((current) => current.map((team) => team.id === teamId ? change(team) : team));
+    setTeams((current) => current.map((team) => (team.id === teamId ? change(team) : team)));
   };
 
   const updateSettingsTeam = (change: (team: Team) => Team) => {
-    setTeams((current) => current.map((team) => team.id === settingsTeamId ? change(team) : team));
+    setTeams((current) => current.map((team) => (team.id === settingsTeamId ? change(team) : team)));
   };
 
   const createTeam = (rawName: string, source: "settings" | "onboarding"): Team | null => {
     const name = cleanName(rawName);
     if (!name) return null;
-    const team: Team = { id: createId("team"), name, sport, players: [], formations: defaultFormations, fieldUnits: [], history: [] };
+    const team: Team = {
+      id: createId("team"),
+      name,
+      sport,
+      players: [],
+      formations: defaultFormations,
+      fieldUnits: [],
+      history: [],
+    };
     setTeams((current) => [...current, team]);
     setSettingsTeamId(team.id);
     analytics.track("team_created", { source });
@@ -447,7 +572,7 @@ export function App() {
     updateSettingsTeam((team) => ({ ...team, players: [...team.players, player] }));
     if (settingsTeamId === teamId) {
       setMinutes((current) => ({ ...current, [player.id]: 0 }));
-      setActivePlayerIds((current) => current.includes(player.id) ? current : [...current, player.id]);
+      setActivePlayerIds((current) => (current.includes(player.id) ? current : [...current, player.id]));
     }
     if (newMatchOpen && settingsTeamId === newMatchTeam?.id) setActivePlayerDraft((current) => [...current, player.id]);
     setNewPlayerName("");
@@ -474,14 +599,24 @@ export function App() {
   };
 
   const addFormation = () => {
-    if (settingsFormations.filter((item) => item.teamSize === newFormationTeamSize).length >= MAX_FORMATIONS_PER_TEAM_SIZE) return;
+    if (
+      settingsFormations.filter((item) => item.teamSize === newFormationTeamSize).length >= MAX_FORMATIONS_PER_TEAM_SIZE
+    )
+      return;
     const normalizedName = newFormationName.trim().slice(0, FORMATION_MAX_LENGTH).replaceAll("-", "–");
     const nextSlots = createFormation(normalizedName, newFormationTeamSize);
-    if (!nextSlots || settingsFormations.some((item) => item.name === normalizedName && item.teamSize === newFormationTeamSize)) return;
+    if (
+      !nextSlots ||
+      settingsFormations.some((item) => item.name === normalizedName && item.teamSize === newFormationTeamSize)
+    )
+      return;
     const id = `${newFormationTeamSize}-${normalizedName}`;
     updateSettingsTeam((team) => ({
       ...team,
-      formations: [...settingsFormations, { id, name: normalizedName, teamSize: newFormationTeamSize, slots: nextSlots }],
+      formations: [
+        ...settingsFormations,
+        { id, name: normalizedName, teamSize: newFormationTeamSize, slots: nextSlots },
+      ],
     }));
     setNewFormationName("");
   };
@@ -501,9 +636,18 @@ export function App() {
     const normalizedName = cleanName(name);
     if (!normalizedName || !getSport(settingsTeam?.sport).fieldUnits) return;
     updateSettingsTeam((team) => {
-      const validPlayerIds = [...new Set(playerIds.filter((id) => team.players.some((player) => player.id === id)))].slice(0, 5);
-      if (!validPlayerIds.length || team.fieldUnits.some((unit) => unit.name.toLocaleLowerCase("fi") === normalizedName.toLocaleLowerCase("fi"))) return team;
-      return { ...team, fieldUnits: [...team.fieldUnits, { id: createId("unit"), name: normalizedName, playerIds: validPlayerIds }] };
+      const validPlayerIds = [
+        ...new Set(playerIds.filter((id) => team.players.some((player) => player.id === id))),
+      ].slice(0, 5);
+      if (
+        !validPlayerIds.length ||
+        team.fieldUnits.some((unit) => unit.name.toLocaleLowerCase("fi") === normalizedName.toLocaleLowerCase("fi"))
+      )
+        return team;
+      return {
+        ...team,
+        fieldUnits: [...team.fieldUnits, { id: createId("unit"), name: normalizedName, playerIds: validPlayerIds }],
+      };
     });
   };
 
@@ -515,9 +659,23 @@ export function App() {
     const normalizedName = cleanName(name);
     if (!normalizedName || !getSport(settingsTeam?.sport).fieldUnits) return;
     updateSettingsTeam((team) => {
-      const validPlayerIds = [...new Set(playerIds.filter((id) => team.players.some((player) => player.id === id)))].slice(0, 5);
-      if (!validPlayerIds.length || team.fieldUnits.some((unit) => unit.id !== fieldUnitId && unit.name.toLocaleLowerCase("fi") === normalizedName.toLocaleLowerCase("fi"))) return team;
-      return { ...team, fieldUnits: team.fieldUnits.map((unit) => unit.id === fieldUnitId ? { ...unit, name: normalizedName, playerIds: validPlayerIds } : unit) };
+      const validPlayerIds = [
+        ...new Set(playerIds.filter((id) => team.players.some((player) => player.id === id))),
+      ].slice(0, 5);
+      if (
+        !validPlayerIds.length ||
+        team.fieldUnits.some(
+          (unit) =>
+            unit.id !== fieldUnitId && unit.name.toLocaleLowerCase("fi") === normalizedName.toLocaleLowerCase("fi"),
+        )
+      )
+        return team;
+      return {
+        ...team,
+        fieldUnits: team.fieldUnits.map((unit) =>
+          unit.id === fieldUnitId ? { ...unit, name: normalizedName, playerIds: validPlayerIds } : unit,
+        ),
+      };
     });
   };
 
@@ -538,19 +696,22 @@ export function App() {
     })),
   });
 
-  const activeMatchSnapshot: ActiveMatch | null = matchCreated && !matchEnded && homeTeam ? {
-    scheduledMatchId: activeScheduledMatchId,
-    teamId: homeTeam.id,
-    opponent,
-    venue,
-    activePlayerIds,
-    formation,
-    lineup,
-    seconds,
-    score,
-    minutes,
-    goals,
-  } : null;
+  const activeMatchSnapshot: ActiveMatch | null =
+    matchCreated && !matchEnded && homeTeam
+      ? {
+          scheduledMatchId: activeScheduledMatchId,
+          teamId: homeTeam.id,
+          opponent,
+          venue,
+          activePlayerIds,
+          formation,
+          lineup,
+          seconds,
+          score,
+          minutes,
+          goals,
+        }
+      : null;
 
   const restoreBackup = (backup: PeluutinBackup) => {
     setTeams(backup.teams);
@@ -564,16 +725,27 @@ export function App() {
     setHistoryTeamId(nextTeam.id);
     setSettingsTeamId(nextTeam.id);
     setTeamNameDraft(nextTeam.name);
-    const nextFormation = nextTeam.formations?.find((item) => item.id === restored?.formation) || preferredFormation(nextTeam);
+    const nextFormation =
+      nextTeam.formations?.find((item) => item.id === restored?.formation) || preferredFormation(nextTeam);
     setFormation(nextFormation?.id || restored?.formation || defaultFormations[0].id);
-    setActivePlayerIds(restored?.teamId === nextTeam.id ? restored.activePlayerIds : nextTeam.players.map((player) => player.id));
+    setActivePlayerIds(
+      restored?.teamId === nextTeam.id ? restored.activePlayerIds : nextTeam.players.map((player) => player.id),
+    );
     setActivePlayerDraft(nextTeam.players.map((player) => player.id));
-    setLineup(restored?.teamId === nextTeam.id ? restored.lineup : nextTeam.players.slice(0, nextFormation?.slots.length || 8).map((player) => player.id));
+    setLineup(
+      restored?.teamId === nextTeam.id
+        ? restored.lineup
+        : nextTeam.players.slice(0, nextFormation?.slots.length || 8).map((player) => player.id),
+    );
     setOpponent(restored?.teamId === nextTeam.id ? restored.opponent : "");
     setVenue(restored?.teamId === nextTeam.id ? restored.venue : "home");
     setSeconds(restored?.teamId === nextTeam.id ? restored.seconds : 0);
     setScore(restored?.teamId === nextTeam.id ? restored.score : [0, 0]);
-    setMinutes(restored?.teamId === nextTeam.id ? restored.minutes : Object.fromEntries(nextTeam.players.map((player) => [player.id, 0])));
+    setMinutes(
+      restored?.teamId === nextTeam.id
+        ? restored.minutes
+        : Object.fromEntries(nextTeam.players.map((player) => [player.id, 0])),
+    );
     setGoals(restored?.teamId === nextTeam.id ? restored.goals : {});
     setActiveScheduledMatchId(restored?.teamId === nextTeam.id ? restored.scheduledMatchId : undefined);
     setMatchCreated(Boolean(restored?.teamId === nextTeam.id));
@@ -599,7 +771,8 @@ export function App() {
     setStartedAt(undefined);
     saveMatch();
     setMatchEnded(true);
-    if (activeScheduledMatchId) setScheduledMatches((current) => current.filter((item) => item.id !== activeScheduledMatchId));
+    if (activeScheduledMatchId)
+      setScheduledMatches((current) => current.filter((item) => item.id !== activeScheduledMatchId));
     setActiveScheduledMatchId(undefined);
     setEndMatchOpen(false);
     analytics.matchCompleted(true, seconds);
@@ -624,9 +797,13 @@ export function App() {
   };
 
   const deleteMatch = (historyTeamId: string, matchId: string) => {
-    setTeams((current) => current.map((team) => team.id === historyTeamId
-      ? { ...team, history: (team.history || []).filter((match) => match.id !== matchId) }
-      : team));
+    setTeams((current) =>
+      current.map((team) =>
+        team.id === historyTeamId
+          ? { ...team, history: (team.history || []).filter((match) => match.id !== matchId) }
+          : team,
+      ),
+    );
     setHistoryNotice("Peli poistettu historiasta.");
   };
 
@@ -634,7 +811,9 @@ export function App() {
     try {
       const xlsx = await buildMatchXlsx(match, teamName);
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([xlsx], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      link.href = URL.createObjectURL(
+        new Blob([xlsx], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      );
       link.download = `${teamName}-${match.playedAt.slice(0, 10)}.xlsx`;
       document.body.append(link);
       link.click();
@@ -694,7 +873,8 @@ export function App() {
 
   const scheduleMatch = (scheduledAt: string, formationId: string, startingLineup: PlayerId[]) => {
     const nextOpponent = cleanName(opponentDraft);
-    if (!nextOpponent || !newMatchTeam || scheduledStartError(new Date(scheduledAt), newMatchTeam.id, scheduledMatches)) return;
+    if (!nextOpponent || !newMatchTeam || scheduledStartError(new Date(scheduledAt), newMatchTeam.id, scheduledMatches))
+      return;
     const scheduled: ScheduledMatch = {
       id: createId("scheduled"),
       scheduledAt,
@@ -705,7 +885,9 @@ export function App() {
       activePlayerIds: activePlayerDraft,
       lineup: startingLineup,
     };
-    setScheduledMatches((current) => [...current, scheduled].sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt)));
+    setScheduledMatches((current) =>
+      [...current, scheduled].sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt)),
+    );
     setHistoryNotice("Peli lisättiin tuleviin peleihin.");
     setNewMatchOpen(false);
   };
@@ -713,11 +895,14 @@ export function App() {
   const openScheduledMatch = (scheduled: ScheduledMatch) => {
     const team = teams.find((item) => item.id === scheduled.teamId);
     if (!team) return;
-    const teamFormation = team.formations.find((item) => item.id === scheduled.formation) || preferredFormation(team) || team.formations[0];
+    const teamFormation =
+      team.formations.find((item) => item.id === scheduled.formation) || preferredFormation(team) || team.formations[0];
     const playerIds = new Set(team.players.map((player) => player.id));
     const nextActive = scheduled.activePlayerIds.filter((id) => playerIds.has(id));
     const nextLineup = scheduled.lineup.filter((id) => playerIds.has(id));
-    nextActive.forEach((id) => { if (nextLineup.length < teamFormation.slots.length && !nextLineup.includes(id)) nextLineup.push(id); });
+    nextActive.forEach((id) => {
+      if (nextLineup.length < teamFormation.slots.length && !nextLineup.includes(id)) nextLineup.push(id);
+    });
     setTeamId(team.id);
     setHistoryTeamId(team.id);
     setOpponent(scheduled.opponent);
@@ -740,24 +925,29 @@ export function App() {
 
   const homeName = venue === "home" ? homeTeam?.name : opponent;
   const awayName = venue === "home" ? opponent : homeTeam?.name;
-  const changeScore = (index: 0 | 1, amount: number) => setScore((current) => {
-    const next: Score = [...current];
-    next[index] = Math.max(0, next[index] + amount);
-    return next;
-  });
+  const changeScore = (index: 0 | 1, amount: number) =>
+    setScore((current) => {
+      const next: Score = [...current];
+      next[index] = Math.max(0, next[index] + amount);
+      return next;
+    });
   const ownScoreIndex: 0 | 1 = venue === "home" ? 0 : 1;
   const fieldPlayers = lineup.map((id) => byId[id]).filter(Boolean);
   const goalkeeperId = lineup[slots.findIndex(([role]) => role === "MV")];
   const closeGoalPrompt = useCallback(() => setGoalPrompt(null), []);
   // A prompt belongs to the match it was opened in.
-  useEffect(() => { setGoalPrompt(null); }, [matchCreated, matchEnded, teamId, sport]);
+  useEffect(() => {
+    setGoalPrompt(null);
+  }, [matchCreated, matchEnded, teamId, sport]);
   // Tapping a score counts the goal at once. An own goal then asks who scored; any goal can be undone from the sheet.
   const addGoal = (index: 0 | 1) => {
     if (!matchCreated) return;
     changeScore(index, 1);
     navigator.vibrate?.(12);
     const id = Date.now();
-    setGoalPrompt(index === ownScoreIndex && fieldPlayers.length ? { kind: "scorer", id } : { kind: "added", id, index });
+    setGoalPrompt(
+      index === ownScoreIndex && fieldPlayers.length ? { kind: "scorer", id } : { kind: "added", id, index },
+    );
   };
   const undoGoal = () => {
     if (goalPrompt?.kind === "scorer") changeScore(ownScoreIndex, -1);
@@ -779,17 +969,17 @@ export function App() {
   const updatePlayerNumber = (playerId: PlayerId, number: number) => {
     updateSettingsTeam((team) => ({
       ...team,
-      players: team.players.map((player) => player.id === playerId
-        ? { ...player, number: Math.min(99, Math.max(0, number)) }
-        : player),
+      players: team.players.map((player) =>
+        player.id === playerId ? { ...player, number: Math.min(99, Math.max(0, number)) } : player,
+      ),
     }));
   };
   const updatePlayerName = (playerId: PlayerId, name: string) => {
     updateSettingsTeam((team) => ({
       ...team,
-      players: team.players.map((player) => player.id === playerId
-        ? { ...player, name: name.slice(0, NAME_MAX_LENGTH) }
-        : player),
+      players: team.players.map((player) =>
+        player.id === playerId ? { ...player, name: name.slice(0, NAME_MAX_LENGTH) } : player,
+      ),
     }));
   };
 
@@ -808,7 +998,15 @@ export function App() {
   const sharedExercise = window.location.hash.startsWith("#harjoite=");
 
   if (!homeTeam && !sharedExercise) {
-    return <Onboarding teamName={onboardingTeamName} onTeamNameChange={setOnboardingTeamName} onCreateTeam={createFirstTeam} sport={sport} onSportChange={changeSport} />;
+    return (
+      <Onboarding
+        teamName={onboardingTeamName}
+        onTeamNameChange={setOnboardingTeamName}
+        onCreateTeam={createFirstTeam}
+        sport={sport}
+        onSportChange={changeSport}
+      />
+    );
   }
 
   if (onboardingPlayerTeam) {
@@ -837,11 +1035,21 @@ export function App() {
     return (
       <Suspense fallback={<main className="exercise-loading">Avataan harjoituseditoria…</main>}>
         <ExercisePlanner
-          team={homeTeam || { id: "shared", name: "Jaettu harjoite", sport: DEFAULT_SPORT, players: [], formations: [], fieldUnits: [], history: [] }}
+          team={
+            homeTeam || {
+              id: "shared",
+              name: "Jaettu harjoite",
+              sport: DEFAULT_SPORT,
+              players: [],
+              formations: [],
+              fieldUnits: [],
+              history: [],
+            }
+          }
           shared={sharedExercise}
           theme={theme}
           onBack={closeExercises}
-          onToggleTheme={() => setTheme((current) => current === "dark" ? "light" : "dark")}
+          onToggleTheme={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
         />
       </Suspense>
     );
@@ -860,22 +1068,27 @@ export function App() {
         formattedTime={formatTime(seconds)}
         onAddGoal={addGoal}
         onEditScore={(index) => matchCreated && setGoalPrompt({ kind: "remove", id: Date.now(), index })}
-        onToggleClock={() => setRunning((current) => {
-          const next = !current;
-          if (next) {
-            setStartedAt(Date.now() - seconds * 1000);
-            clockStartedAtRef.current = performance.now() - seconds * 1000;
-          } else {
-            setStartedAt(undefined);
-            clockStartedAtRef.current = undefined;
-          }
-          return next;
-        })}
+        onToggleClock={() =>
+          setRunning((current) => {
+            const next = !current;
+            if (next) {
+              setStartedAt(Date.now() - seconds * 1000);
+              clockStartedAtRef.current = performance.now() - seconds * 1000;
+            } else {
+              setStartedAt(undefined);
+              clockStartedAtRef.current = undefined;
+            }
+            return next;
+          })
+        }
         onEndMatch={() => setEndMatchOpen(true)}
         onNewMatch={openNewMatch}
         onOpenTeams={openTeamSettings}
         onOpenGames={() => setGamesOpen(true)}
-        onOpenSettings={() => { setAppSettingsReturnToTeams(false); setAppSettingsOpen(true); }}
+        onOpenSettings={() => {
+          setAppSettingsReturnToTeams(false);
+          setAppSettingsOpen(true);
+        }}
         onOpenExercises={openExercises}
         sport={sport}
         onSportChange={changeSport}
@@ -927,7 +1140,10 @@ export function App() {
         onOpenTeams={openTeamSettings}
         onOpenGames={() => setGamesOpen(true)}
         onOpenExercises={openExercises}
-        onOpenSettings={() => { setAppSettingsReturnToTeams(false); setAppSettingsOpen(true); }}
+        onOpenSettings={() => {
+          setAppSettingsReturnToTeams(false);
+          setAppSettingsOpen(true);
+        }}
       />
 
       {newMatchOpen && (
@@ -946,7 +1162,9 @@ export function App() {
           onOpponentChange={setOpponentDraft}
           onVenueChange={setVenueDraft}
           onActivePlayerIdsChange={setActivePlayerDraft}
-          onAddPlayers={() => { if (newMatchTeam) openSettingsForTeam(newMatchTeam); }}
+          onAddPlayers={() => {
+            if (newMatchTeam) openSettingsForTeam(newMatchTeam);
+          }}
           onCreate={createMatch}
           onSchedule={scheduleMatch}
           onClose={() => setNewMatchOpen(false)}
@@ -965,9 +1183,15 @@ export function App() {
           canSaveMatch={matchCreated && matchHasActivity}
           historyNotice={historyNotice}
           formatTime={formatTime}
-          onNewMatch={() => { setGamesOpen(false); openNewMatch(); }}
+          onNewMatch={() => {
+            setGamesOpen(false);
+            openNewMatch();
+          }}
           onHistoryTeamChange={setHistoryTeamId}
-          onOpenAnalytics={() => { setGamesOpen(false); setAnalyticsOpen(true); }}
+          onOpenAnalytics={() => {
+            setGamesOpen(false);
+            setAnalyticsOpen(true);
+          }}
           onOpen={openScheduledMatch}
           onDelete={(id) => setScheduledMatches((current) => current.filter((item) => item.id !== id))}
           onSaveMatch={saveMatch}
@@ -998,7 +1222,11 @@ export function App() {
       {endMatchOpen && (
         <ConfirmDialog
           title={matchHasActivity ? "Lopetetaanko peli?" : "Poistetaanko käynnistämätön peli?"}
-          description={matchHasActivity ? `Peli päättyy aikaan ${formatTime(seconds)} ja tallennetaan pelihistoriaan. Sitä ei voi enää jatkaa.` : "Kelloa ei ole käynnistetty, joten peliä ei tallenneta historiaan."}
+          description={
+            matchHasActivity
+              ? `Peli päättyy aikaan ${formatTime(seconds)} ja tallennetaan pelihistoriaan. Sitä ei voi enää jatkaa.`
+              : "Kelloa ei ole käynnistetty, joten peliä ei tallenneta historiaan."
+          }
           confirmLabel={matchHasActivity ? "Lopeta ja tallenna" : "Poista peli"}
           cancelLabel="Jatka peliä"
           secondaryActionLabel={matchHasActivity ? "Lopeta tallentamatta" : undefined}
@@ -1069,7 +1297,11 @@ export function App() {
           newFormationName={newFormationName}
           newFormationTeamSize={newFormationTeamSize}
           onClose={() => setSettingsOpen(false)}
-          onOpenAppSettings={() => { setSettingsOpen(false); setAppSettingsReturnToTeams(true); setAppSettingsOpen(true); }}
+          onOpenAppSettings={() => {
+            setSettingsOpen(false);
+            setAppSettingsReturnToTeams(true);
+            setAppSettingsOpen(true);
+          }}
           onActivateTeam={selectSettingsTeam}
           onTeamNameDraftChange={setTeamNameDraft}
           onNewTeamNameChange={setNewTeamName}

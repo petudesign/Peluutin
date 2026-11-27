@@ -1,11 +1,26 @@
 import type { Sport } from "../../types";
-import type { ExerciseGoalSize, ExercisePassStyle, ExercisePitchPreset, ExercisePitchStyle, ExerciseShotStyle, ExerciseTool } from "./exerciseTypes";
+import type {
+  ExerciseGoalSize,
+  ExercisePassStyle,
+  ExercisePitchPreset,
+  ExercisePitchStyle,
+  ExerciseShotStyle,
+  ExerciseTool,
+} from "./exerciseTypes";
 
 /** How fast routes play back: the court's real-world scale and how fast a shot travels in its sport. */
-export interface ExercisePace { metersPerUnit: number; shotKmh: number }
+export interface ExercisePace {
+  metersPerUnit: number;
+  shotKmh: number;
+}
 
 /** Playing area and the ground drawn around it, in scene units. */
-export interface ExercisePitchDimensions { length: number; width: number; groundLength: number; groundWidth: number }
+export interface ExercisePitchDimensions {
+  length: number;
+  width: number;
+  groundLength: number;
+  groundWidth: number;
+}
 
 export type ExerciseCourtId = "football" | "basketball";
 
@@ -19,7 +34,12 @@ export interface ExerciseCourt {
   /** Real-world scale and shot speed, so routes play back at believable speeds. */
   pace: ExercisePace;
   /** Field sizes offered, the reference size first; the camera and line markings scale from it. */
-  presets: ReadonlyArray<{ id: ExercisePitchPreset; label: string; dimensions: ExercisePitchDimensions; hoopEnds?: ReadonlyArray<-1 | 1> }>;
+  presets: ReadonlyArray<{
+    id: ExercisePitchPreset;
+    label: string;
+    dimensions: ExercisePitchDimensions;
+    hoopEnds?: ReadonlyArray<-1 | 1>;
+  }>;
   styles: ReadonlyArray<{ id: ExercisePitchStyle; label: string }>;
   defaultStyle: ExercisePitchStyle;
   /** Goal sizes offered for the goals at each end, or none when the court has no end goals to size. */
@@ -44,7 +64,8 @@ export const BASKETBALL_HOOP_FROM_BASELINE = 1.575;
 // A basketball court is 28 × 15 m; at 1.5 m per unit its half court is about the size of the football training pitch.
 const BASKETBALL_METERS_PER_UNIT = 1.5;
 const basketball = (lengthMeters: number) => {
-  const length = lengthMeters / BASKETBALL_METERS_PER_UNIT, width = 15 / BASKETBALL_METERS_PER_UNIT;
+  const length = lengthMeters / BASKETBALL_METERS_PER_UNIT,
+    width = 15 / BASKETBALL_METERS_PER_UNIT;
   return { length, width, groundLength: length + 1.4, groundWidth: width + 1.4 };
 };
 
@@ -55,16 +76,31 @@ const EXERCISE_COURTS: Record<ExerciseCourtId, ExerciseCourt> = {
     label: "Jalkapallo",
     pace: { metersPerUnit: 8.75, shotKmh: 75 },
     presets: [
-      { id: "training", label: "Harjoituskenttä", dimensions: { length: 11.5, width: 7.5, groundLength: 13, groundWidth: 8.8 } },
-      { id: "full", label: "Iso kenttä", dimensions: { length: 16, width: 10.4, groundLength: 17.2, groundWidth: 11.4 } },
+      {
+        id: "training",
+        label: "Harjoituskenttä",
+        dimensions: { length: 11.5, width: 7.5, groundLength: 13, groundWidth: 8.8 },
+      },
+      {
+        id: "full",
+        label: "Iso kenttä",
+        dimensions: { length: 16, width: 10.4, groundLength: 17.2, groundWidth: 11.4 },
+      },
     ],
-    styles: [{ id: "dark", label: "Tumma" }, { id: "grass", label: "Nurmi" }, { id: "plain-grass", label: "Pelkkä nurmi" }],
+    styles: [
+      { id: "dark", label: "Tumma" },
+      { id: "grass", label: "Nurmi" },
+      { id: "plain-grass", label: "Pelkkä nurmi" },
+    ],
     defaultStyle: "grass",
     endGoalSizes: ["small", "youth", "full"],
     equipment: ["ball", "cone", "tall-cone", "bench", "ladder", "dummy"],
     portableGoals: true,
     shotLabel: "Veto",
-    passStyles: [{ id: "direct", label: "Maata pitkin" }, { id: "lob", label: "Nosto" }],
+    passStyles: [
+      { id: "direct", label: "Maata pitkin" },
+      { id: "lob", label: "Nosto" },
+    ],
     shotStyles: [],
     maxPlayersPerTeam: 11,
     markerScale: 1,
@@ -79,14 +115,25 @@ const EXERCISE_COURTS: Record<ExerciseCourtId, ExerciseCourt> = {
       { id: "half", label: "Puolikenttä", dimensions: basketball(14), hoopEnds: [-1] },
       { id: "full", label: "Koko kenttä", dimensions: basketball(28), hoopEnds: [-1, 1] },
     ],
-    styles: [{ id: "wood", label: "Parketti" }, { id: "dark", label: "Tumma" }],
+    styles: [
+      { id: "wood", label: "Parketti" },
+      { id: "dark", label: "Tumma" },
+    ],
     defaultStyle: "wood",
     endGoalSizes: [],
     equipment: ["ball", "cone", "tall-cone", "bench", "ladder"],
     portableGoals: false,
     shotLabel: "Heitto",
-    passStyles: [{ id: "direct", label: "Suora" }, { id: "lob", label: "Lobbi" }, { id: "bounce", label: "Pomppu" }],
-    shotStyles: [{ id: "jump", label: "Hyppyheitto" }, { id: "layup", label: "Lay-up" }, { id: "dunk", label: "Donkki" }],
+    passStyles: [
+      { id: "direct", label: "Suora" },
+      { id: "lob", label: "Lobbi" },
+      { id: "bounce", label: "Pomppu" },
+    ],
+    shotStyles: [
+      { id: "jump", label: "Hyppyheitto" },
+      { id: "layup", label: "Lay-up" },
+      { id: "dunk", label: "Donkki" },
+    ],
     maxPlayersPerTeam: 12,
     // The full court is longer than the big football pitch, so the 2D view zooms further out.
     markerScale: 1.2,
@@ -113,13 +160,20 @@ export function getExerciseCourt(id: ExerciseCourtId | null | undefined): Exerci
 }
 
 /** Where the baskets are on this court and field size, in scene units; empty for courts without baskets. */
-export function getExerciseHoops(id: ExerciseCourtId | null | undefined, preset: ExercisePitchPreset): Array<{ x: number; z: number }> {
-  const court = getExerciseCourt(id), entry = court.presets.find(item => item.id === preset) ?? court.presets[0];
+export function getExerciseHoops(
+  id: ExerciseCourtId | null | undefined,
+  preset: ExercisePitchPreset,
+): Array<{ x: number; z: number }> {
+  const court = getExerciseCourt(id),
+    entry = court.presets.find((item) => item.id === preset) ?? court.presets[0];
   const inset = BASKETBALL_HOOP_FROM_BASELINE / court.pace.metersPerUnit;
-  return (entry.hoopEnds ?? []).map(end => ({ x: end * (entry.dimensions.length / 2 - inset), z: 0 }));
+  return (entry.hoopEnds ?? []).map((end) => ({ x: end * (entry.dimensions.length / 2 - inset), z: 0 }));
 }
 
-export function getExercisePitchDimensions(id: ExerciseCourtId | null | undefined, preset: ExercisePitchPreset): ExercisePitchDimensions {
+export function getExercisePitchDimensions(
+  id: ExerciseCourtId | null | undefined,
+  preset: ExercisePitchPreset,
+): ExercisePitchDimensions {
   const court = getExerciseCourt(id);
-  return (court.presets.find(item => item.id === preset) ?? court.presets[0]).dimensions;
+  return (court.presets.find((item) => item.id === preset) ?? court.presets[0]).dimensions;
 }

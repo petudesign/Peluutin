@@ -21,10 +21,11 @@ const MAX_MARKERS = 100;
 const MAX_PATHS = 250;
 const MAX_ANNOTATIONS = 250;
 
-
 function bytesToBase64Url(bytes: Uint8Array) {
   let binary = "";
-  bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
@@ -56,7 +57,10 @@ async function gunzipWithLimit(bytes: Uint8Array<ArrayBuffer>, limit: number): P
   }
   const result = new Uint8Array(total);
   let offset = 0;
-  chunks.forEach(chunk => { result.set(chunk, offset); offset += chunk.byteLength; });
+  chunks.forEach((chunk) => {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  });
   return result;
 }
 
@@ -64,10 +68,17 @@ async function gunzipWithLimit(bytes: Uint8Array<ArrayBuffer>, limit: number): P
 function readSharedDraft(payload: unknown): ExerciseDraft | null {
   if (!isRecord(payload) || payload.version !== 1) return null;
   const draft = payload.draft;
-  if (!isRecord(draft)
-    || !Array.isArray(draft.markers) || !Array.isArray(draft.paths) || !Array.isArray(draft.annotations)
-    || draft.markers.length > MAX_MARKERS || draft.paths.length > MAX_PATHS || draft.annotations.length > MAX_ANNOTATIONS
-    || ![...draft.markers, ...draft.paths, ...draft.annotations].every(isRecord)) return null;
+  if (
+    !isRecord(draft) ||
+    !Array.isArray(draft.markers) ||
+    !Array.isArray(draft.paths) ||
+    !Array.isArray(draft.annotations) ||
+    draft.markers.length > MAX_MARKERS ||
+    draft.paths.length > MAX_PATHS ||
+    draft.annotations.length > MAX_ANNOTATIONS ||
+    ![...draft.markers, ...draft.paths, ...draft.annotations].every(isRecord)
+  )
+    return null;
   return normalizeExerciseDraft(draft);
 }
 
@@ -75,10 +86,14 @@ export async function decodeExerciseShare(hash: string): Promise<ExerciseDraft |
   try {
     const encoded = hash.startsWith(SHARE_PREFIX) ? hash.slice(SHARE_PREFIX.length) : "";
     if (!encoded || encoded.length > MAX_ENCODED_LENGTH) return null;
-    const compressed = encoded.startsWith("g."), data = compressed ? encoded.slice(2) : encoded;
-    const padded = data.replaceAll("-", "+").replaceAll("_", "/").padEnd(Math.ceil(data.length / 4) * 4, "=");
+    const compressed = encoded.startsWith("g."),
+      data = compressed ? encoded.slice(2) : encoded;
+    const padded = data
+      .replaceAll("-", "+")
+      .replaceAll("_", "/")
+      .padEnd(Math.ceil(data.length / 4) * 4, "=");
     const binary = atob(padded);
-    let bytes: Uint8Array<ArrayBuffer> | null = Uint8Array.from(binary, character => character.charCodeAt(0));
+    let bytes: Uint8Array<ArrayBuffer> | null = Uint8Array.from(binary, (character) => character.charCodeAt(0));
     if (compressed) {
       if (!("DecompressionStream" in globalThis)) return null;
       bytes = await gunzipWithLimit(bytes, MAX_DECODED_BYTES);
