@@ -6,6 +6,14 @@ import { AnalyticsConsent } from "./components/AnalyticsConsent";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
 import { StorageWarning } from "./components/StorageWarning";
 import { VercelAnalytics } from "./components/VercelAnalytics";
+// Fonts are served from Peluutin itself, so opening the app sends nothing to Google.
+import "@fontsource/dm-sans/400.css";
+import "@fontsource/dm-sans/500.css";
+import "@fontsource/dm-sans/600.css";
+import "@fontsource/dm-sans/700.css";
+import "@fontsource/manrope/600.css";
+import "@fontsource/manrope/700.css";
+import "@fontsource/manrope/800.css";
 import "./styles.css";
 
 const root = document.getElementById("root");

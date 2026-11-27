@@ -76,7 +76,3 @@ export interface ScheduledMatch {
   activePlayerIds: PlayerId[];
   lineup: PlayerId[];
 }
-
-export type SelectedPlayer =
-  | { source: "bench"; id: PlayerId }
-  | { source: "field"; id: PlayerId; index: number };

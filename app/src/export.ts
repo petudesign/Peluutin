@@ -1,3 +1,5 @@
+import type { MatchRecord } from "./types";
+
 const BLUE = "0B57D0";
 const LIGHT_BLUE = "E8F0FE";
 const BORDER = "D9E2F1";
@@ -78,4 +80,3 @@ export async function buildMatchXlsx(match: MatchRecord, teamName: string) {
 
   return workbook.xlsx.writeBuffer();
 }
-import type { MatchRecord } from "./types";

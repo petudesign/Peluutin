@@ -1,4 +1,7 @@
-const CACHE_NAME = "peluutin-shell-v1";
+// v2 drops the v1 cache, which still holds the old full-size sport images.
+const CACHE_NAME = "peluutin-shell-v2";
+// Analytics proxies are not part of the app and must never be answered from the cache.
+const UNCACHED_PREFIXES = ["/rinki/", "/_vercel/"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.add("/")));
@@ -14,7 +17,9 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   const request = event.request;
-  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (UNCACHED_PREFIXES.some(prefix => url.pathname.startsWith(prefix))) return;
 
   event.respondWith((async () => {
     try {
