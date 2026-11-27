@@ -1,3 +1,14 @@
+import type { Sport } from "./types";
+
+export const ANALYTICS_SCHEMA_VERSION = 2;
+
+// Version 1 sent sport "football" for every event; version 2 sends the sport the user has selected.
+export const baseEventProperties = (sport: Sport) => ({
+  app_version: __APP_VERSION__,
+  schema_version: ANALYTICS_SCHEMA_VERSION,
+  sport,
+});
+
 export type MatchDurationBucket = "under_15_min" | "15_to_45_min" | "over_45_min";
 
 export const matchDurationBucket = (seconds: number): MatchDurationBucket => {

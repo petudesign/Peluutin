@@ -33,3 +33,10 @@ test("does not alter ordinary product analytics events", () => {
   const event = { event: "match_created", properties: { source: "new" } };
   assert.equal(sanitizeAnalyticsEvent(event), event);
 });
+
+test("tags events with the sport the user has selected", async () => {
+  const { baseEventProperties } = await import("../src/analyticsEvents.ts");
+  assert.equal(baseEventProperties("futsal").sport, "futsal");
+  assert.equal(baseEventProperties("football").sport, "football");
+  assert.equal(baseEventProperties("football").schema_version, 2);
+});

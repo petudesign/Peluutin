@@ -16,7 +16,7 @@ export function AnalyticsConsent() {
       <div>
         <strong id="analytics-consent-title">Saammeko kerätä nimetöntä käyttötietoa?</strong>
         <p>
-          Tieto auttaa löytämään Peluuttimen hankalat kohdat ja tekniset virheet. Virheistä lähetetään
+          Tieto auttaa löytämään Peluuttimen hankalat kohdat ja tekniset virheet sekä kertoo, millaisilla laitteilla Peluutinta käytetään. Virheistä lähetetään
           koodikohta ja laitteen teknisiä tietoja, mutta virheviestin sisältö poistetaan. Pelaajien,
           joukkueiden tai vastustajien nimiä eikä kirjoittamiasi tekstejä lähetetä analytiikkaan.
         </p>

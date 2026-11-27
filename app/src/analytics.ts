@@ -1,8 +1,11 @@
 import type { PostHog } from "posthog-js";
 import { readStorage, writeStorage } from "./data/safeStorage";
-import { matchDurationBucket, sanitizeAnalyticsEvent, type MatchDurationBucket } from "./analyticsEvents";
+import { baseEventProperties, matchDurationBucket, sanitizeAnalyticsEvent, type MatchDurationBucket } from "./analyticsEvents";
+import { DEFAULT_SPORT, isSport, SPORT_STORAGE_KEY } from "./sports";
+import type { Sport } from "./types";
 
-const CONSENT_KEY = "peluutin-analytics-consent-v2";
+// v3: the consent now also covers Vercel Web Analytics, so earlier answers are asked again.
+const CONSENT_KEY = "peluutin-analytics-consent-v3";
 const POSTHOG_KEY = import.meta.env.VITE_POSTHOG_KEY;
 const POSTHOG_HOST = "/rinki";
 
@@ -18,6 +21,10 @@ type AnalyticsEvents = {
 };
 
 let clientPromise: Promise<PostHog> | null = null;
+const consentListeners = new Set<(choice: AnalyticsConsent) => void>();
+
+const storedSport = readStorage(SPORT_STORAGE_KEY);
+let currentSport: Sport = isSport(storedSport) ? storedSport : DEFAULT_SPORT;
 
 const getClient = () => {
   if (!POSTHOG_KEY) return null;
@@ -50,9 +57,19 @@ const getClient = () => {
 export const analytics = {
   isConfigured: () => Boolean(POSTHOG_KEY),
 
+  /** Calls the listener whenever the user answers or changes the consent. Returns an unsubscribe function. */
+  onConsentChange: (listener: (choice: AnalyticsConsent) => void) => {
+    consentListeners.add(listener);
+    return () => { consentListeners.delete(listener); };
+  },
+
   getConsent: (): AnalyticsConsent | null => {
     const value = readStorage(CONSENT_KEY);
     return value === "granted" || value === "denied" ? value : null;
+  },
+
+  setSport: (sport: Sport) => {
+    currentSport = sport;
   },
 
   init: () => {
@@ -65,6 +82,7 @@ export const analytics = {
 
   setConsent: (choice: AnalyticsConsent) => {
     writeStorage(CONSENT_KEY, choice);
+    consentListeners.forEach((listener) => listener(choice));
     if (!POSTHOG_KEY) return;
 
     if (choice === "granted") {
@@ -85,12 +103,7 @@ export const analytics = {
     if (analytics.getConsent() !== "granted") return;
     void getClient()?.then((posthog) => {
       if (analytics.getConsent() !== "granted") return;
-      posthog.capture(event, {
-        app_version: __APP_VERSION__,
-        schema_version: 1,
-        sport: "football",
-        ...properties,
-      });
+      posthog.capture(event, { ...baseEventProperties(currentSport), ...properties });
     });
   },
 

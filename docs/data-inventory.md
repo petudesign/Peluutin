@@ -1,7 +1,7 @@
 # Peluuttimen tietokartta
 
 Tila: sisäinen työasiakirja  
-Päivitetty: 23.8.2026  
+Päivitetty: 27.11.2026  
 Omistaja: Peluuttimen ylläpitäjä
 
 Tämä asiakirja kuvaa, mitä tietoa Peluutin käsittelee, miksi tietoa tarvitaan,
@@ -74,6 +74,7 @@ käyttöönottoa.
 | --- | --- |
 | Tiedot | Sivulataus, aikaleima, sivupolku, viittaava sivu, karkea maantieteellinen alue, laitetyyppi, käyttöjärjestelmä ja selain. Vercel muodostaa vierailijan tunnistamiseen päivittäin vaihtuvan tiivisteen eikä käytä Web Analyticsissa evästeitä. |
 | Tarkoitus | Liikenteen, laitejakauman ja sivujen käytön aggregoitu perustaso. |
+| Peruste | Käyttäjän suostumus, sama kuin PostHog-käyttöanalytiikalla. Ilman suostumusta skriptiä ei ladata. |
 | Sijainti | Vercel Web Analytics. |
 | Siirto palvelimelle | Kyllä, Vercelin analytiikkapalveluun. |
 | Pääsy | Peluuttimen Vercel-projektiin oikeutettu ylläpitäjä. |
@@ -139,3 +140,6 @@ palvelimelle ratkaistaan vähintään:
   virheviestien selaimessa tehtävä redaktointi ja sovellusversion seuranta.
   Suostumusversio nostettiin, jotta lupa pyydetään myös nykyisiltä käyttäjiltä
   uudelleen laajentuneelle tietoryhmälle.
+- 27.11.2026: Vercel Web Analytics sidottiin samaan suostumukseen kuin
+  PostHog. Suostumusversio nostettiin (v3), jotta lupa pyydetään uudelleen
+  myös aiemmin PostHogille luvan antaneilta.

@@ -31,8 +31,10 @@ tietoryhmille ei vielä ole erillistä poistopainiketta.
 
 ## 3. Verkkosivuston käyttöanalytiikka
 
-Peluutin käyttää Vercel Web Analyticsia sivuston käytön aggregoituun
-mittaamiseen. Palvelun avulla voidaan tarkastella esimerkiksi sivulatauksia,
+Käyttäjän suostumuksella Peluutin käyttää Vercel Web Analyticsia sivuston
+käytön aggregoituun mittaamiseen. Ilman suostumusta Vercel Web Analyticsin
+skriptiä ei ladata. Jos käyttäjä peruu suostumuksen asetuksista, tapahtumien
+lähettäminen loppuu heti. Palvelun avulla voidaan tarkastella esimerkiksi sivulatauksia,
 laitetyyppejä, selaimia, käyttöjärjestelmiä, viittaavia sivuja ja karkeaa
 maantieteellistä jakaumaa.
 
@@ -62,7 +64,7 @@ Käsittelyn oikeusperuste: **[arvioitava ja täydennettävä ennen julkaisua]**.
 
 ## 4. Tietojen vastaanottajat ja sijainti
 
-Vercel toimii Peluuttimen teknisenä hosting- ja analytiikkapalveluna. PostHog
+Vercel toimii Peluuttimen teknisenä hosting-palveluna ja suostumukseen perustuvana analytiikkapalveluna. PostHog
 toimii suostumukseen perustuvan käyttöanalytiikan käsittelijänä EU Cloud
 -ympäristössä. Vercelin
 ajantasaiset tiedot henkilötietojen käsittelystä, alihankkijoista ja
@@ -108,8 +110,8 @@ käyttöönottoa.
 ## Ennen julkaisua ratkaistavat kohdat
 
 - rekisterinpitäjän nimi ja yhteystieto;
-- Vercel Web Analyticsin käsittelyn oikeusperuste ja kansallinen
-  sähköisen viestinnän arvio;
+- kansallinen sähköisen viestinnän arvio (Vercel Web Analytics on
+  sidottu suostumukseen 27.11.2026 alkaen);
 - linkit Vercelin ajantasaisiin käsittelyehtoihin;
 - paikallisten harjoiteluonnosten selkeä poistotapa;
 - selosteen paikka Peluuttimen käyttöliittymässä;

@@ -23,7 +23,7 @@ import { applyBatchSubstitution, changePlayerGoal, creditScorer, uncreditedGoals
 import { isScheduledMatchVisible, scheduledStartError } from "./features/match/scheduledDate";
 import { analytics } from "./analytics";
 import type { PeluutinBackup } from "./data/backup";
-import { DEFAULT_SPORT, getSport, isSport, teamSizeFor } from "./sports";
+import { DEFAULT_SPORT, getSport, isSport, SPORT_STORAGE_KEY, teamSizeFor } from "./sports";
 
 const ExercisePlanner = lazy(() => import("./features/exercises/ExercisePlanner.js").then((module) => ({ default: module.ExercisePlanner })));
 
@@ -40,7 +40,7 @@ const defaultFormations: Formation[] = [
 }));
 
 const initialTeams = matchRepository.loadTeams(defaultFormations);
-const storedSport = readStorage("peluutin-sport");
+const storedSport = readStorage(SPORT_STORAGE_KEY);
 const initialSport: Sport = isSport(storedSport) ? storedSport : DEFAULT_SPORT;
 const initialActiveMatch = matchRepository.loadActiveMatch(initialSport, initialTeams.filter((team) => team.sport === initialSport).map((team) => team.id));
 const initialScheduledMatches = matchRepository.loadScheduledMatches();
@@ -146,7 +146,8 @@ export function App() {
   };
 
   useEffect(() => {
-    writeStorage("peluutin-sport", sport);
+    writeStorage(SPORT_STORAGE_KEY, sport);
+    analytics.setSport(sport);
   }, [sport]);
 
   useEffect(() => {

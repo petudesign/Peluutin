@@ -40,6 +40,7 @@ export const SPORTS: readonly SportDefinition[] = [
 ];
 
 export const DEFAULT_SPORT: Sport = SPORTS[0].id;
+export const SPORT_STORAGE_KEY = "peluutin-sport";
 
 export function isSport(value: unknown): value is Sport {
   return SPORTS.some((sport) => sport.id === value);

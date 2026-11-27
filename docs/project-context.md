@@ -24,7 +24,7 @@ käyttöanalytiikka ovat eri käsitteitä:
 - React 19 + Vite + TypeScript.
 - Ei käyttäjätilejä eikä pilvisynkronointia.
 - Joukkue-, pelaaja-, ottelu- ja harjoitetiedot tallennetaan selaimeen.
-- Vercel Web Analytics mittaa liikenteen perustasoa.
+- Vercel Web Analytics mittaa suostumuksen jälkeen liikenteen perustasoa.
 - PostHog-integraatio kerää suostumuksen jälkeen ennalta määritettyjä
   tuotetapahtumia ja redaktoituja teknisiä poikkeuksia EU Cloudiin.
 

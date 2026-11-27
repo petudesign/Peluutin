@@ -17,6 +17,12 @@ as page views, visitors, referrers, countries, browsers, operating systems and
 device categories. The React integration is mounted once at the application
 root so onboarding, matches and exercises use the same measurement setup.
 
+It runs only after the user has granted the same analytics consent as PostHog
+(`VercelAnalytics` in `src/components`). Without consent the script is not
+loaded, and withdrawing consent stops events at once through `beforeSend`.
+The baseline therefore counts consenting visitors only, and it measures nothing
+in builds without `VITE_POSTHOG_KEY`, where no consent is asked.
+
 This baseline can help answer:
 
 - How much of Peluutin's usage happens on mobile, tablet and desktop?
