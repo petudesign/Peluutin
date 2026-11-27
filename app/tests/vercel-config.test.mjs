@@ -30,3 +30,11 @@ test("the Content Security Policy allows no third-party hosts", async () => {
   const csp = config.headers[0].headers.find((header) => header.key === "Content-Security-Policy").value;
   assert.doesNotMatch(csp, /https?:\/\//);
 });
+
+test("the build never inlines fonts as data: URLs, which font-src 'self' would block", async () => {
+  const { default: viteConfig } = await import("../vite.config.mjs");
+  const inline = viteConfig.build.assetsInlineLimit;
+  assert.equal(inline("/fonts/manrope-cyrillic-700-normal.woff2"), false);
+  assert.equal(inline("/fonts/manrope-cyrillic-700-normal.woff"), false);
+  assert.equal(inline("/assets/icon.svg"), undefined);
+});

@@ -29,6 +29,8 @@ export default defineConfig({
   },
   build: {
     outDir: "dist/client",
+    // Small font files would otherwise be inlined as data: URLs, which the Content Security Policy (font-src 'self') blocks.
+    assetsInlineLimit: (filePath) => (/\.woff2?$/.test(filePath) ? false : undefined),
   },
   optimizeDeps: {
     include: ["react", "react-dom/client"],
