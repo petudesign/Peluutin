@@ -1,5 +1,6 @@
 import { parseActiveMatch, parseScheduledMatches, parseTeams } from "../storage";
-import type { ExerciseBackupData, SavedExercise } from "../features/exercises/exerciseStorage";
+import { parseExerciseBackup, type ExerciseBackupData } from "../features/exercises/exerciseStorage";
+import { isRecord } from "../validation";
 import type { ActiveMatch, Formation, ScheduledMatch, Team } from "../types";
 
 export const BACKUP_VERSION = 2;
@@ -12,9 +13,6 @@ export interface PeluutinBackup {
   activeMatch: ActiveMatch | null;
   exercises: ExerciseBackupData;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 export function createBackup(
   teams: Team[],
@@ -58,20 +56,13 @@ export function parseBackup(raw: string, defaultFormations: Formation[]): Peluut
     throw new Error("Varmuuskopiosta ei löytynyt palautettavia tietoja.");
   }
 
-  const exercisesValue = isRecord(value.exercises) ? value.exercises : {};
-  const draftsValue = isRecord(exercisesValue.drafts) ? exercisesValue.drafts : {};
-  const drafts = Object.fromEntries(Object.entries(draftsValue).filter(([, draft]) => isRecord(draft) && typeof draft.name === "string" && Array.isArray(draft.markers) && Array.isArray(draft.paths) && Array.isArray(draft.annotations))) as ExerciseBackupData["drafts"];
-  const savedExercises = Array.isArray(exercisesValue.savedExercises)
-    ? exercisesValue.savedExercises.filter((item): item is SavedExercise => isRecord(item) && typeof item.id === "string" && typeof item.teamId === "string" && typeof item.name === "string" && isRecord(item.draft) && Array.isArray(item.draft.markers) && Array.isArray(item.draft.paths) && Array.isArray(item.draft.annotations) && typeof item.createdAt === "string" && typeof item.updatedAt === "string")
-    : [];
-
   return {
     version: BACKUP_VERSION,
     exportedAt: typeof value.exportedAt === "string" ? value.exportedAt : new Date().toISOString(),
     teams,
     scheduledMatches,
     activeMatch,
-    exercises: { drafts, savedExercises },
+    exercises: parseExerciseBackup(value.exercises),
   };
 }
 

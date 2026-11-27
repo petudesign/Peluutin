@@ -1,4 +1,6 @@
 import type { ExerciseDraft } from "./exerciseTypes";
+import { normalizeExerciseDraft } from "./exerciseDraft.ts";
+import { isRecord } from "../../validation.ts";
 
 export function createExerciseShareDraft(draft: ExerciseDraft, withoutPlayerNames = true): ExerciseDraft {
   return {
@@ -19,8 +21,6 @@ const MAX_MARKERS = 100;
 const MAX_PATHS = 250;
 const MAX_ANNOTATIONS = 250;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function bytesToBase64Url(bytes: Uint8Array) {
   let binary = "";
@@ -68,7 +68,7 @@ function readSharedDraft(payload: unknown): ExerciseDraft | null {
     || !Array.isArray(draft.markers) || !Array.isArray(draft.paths) || !Array.isArray(draft.annotations)
     || draft.markers.length > MAX_MARKERS || draft.paths.length > MAX_PATHS || draft.annotations.length > MAX_ANNOTATIONS
     || ![...draft.markers, ...draft.paths, ...draft.annotations].every(isRecord)) return null;
-  return draft as unknown as ExerciseDraft;
+  return normalizeExerciseDraft(draft);
 }
 
 export async function decodeExerciseShare(hash: string): Promise<ExerciseDraft | null> {

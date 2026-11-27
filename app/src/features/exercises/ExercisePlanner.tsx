@@ -3,13 +3,14 @@ import { ArrowLeft, ArrowRight, BookmarkPlus, Check, ChevronDown, ChevronRight, 
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import type { Team } from "../../types";
 import { ExerciseCanvas } from "./ExerciseCanvas";
-import { EXERCISE_COURT_LIST, exerciseCourtForSport, getExerciseCourt, getExerciseHoops, getExercisePitchDimensions, isExerciseCourtId, type ExerciseEquipmentTool } from "./exerciseCourts";
+import { EXERCISE_COURT_LIST, exerciseCourtForSport, getExerciseCourt, getExerciseHoops, getExercisePitchDimensions, type ExerciseEquipmentTool } from "./exerciseCourts";
 import { ExerciseLayersPanel } from "./ExerciseLayersPanel";
-import { EXERCISE_DRAFT_STORAGE_KEY, exerciseDraftContentKey, loadSavedExercises, saveSavedExercises, writeStoredExerciseDraft, type SavedExercise } from "./exerciseStorage";
+import { exerciseDraftContentKey, readStoredExerciseDraft, loadSavedExercises, saveSavedExercises, writeStoredExerciseDraft, type SavedExercise } from "./exerciseStorage";
 import { createExerciseShareDraft, decodeExerciseShare, encodeExerciseShareCompressed } from "./exerciseSharing";
 import { downloadExerciseImage } from "./exerciseImageExport";
-import { preserveUnreadable, readStorage, writeStorage } from "../../data/safeStorage";
-import { buildExerciseTimeline, canAddTeamPlayer, canTargetExercisePath, changeExerciseCourt, createExerciseMarkerCopy, EXERCISE_MAX_DURATION_MS, EXERCISE_MIN_DURATION_MS, EXERCISE_NATURAL_SPEEDS, formatRouteCount, getExerciseMarkerColor, getExercisePathNaturalDurationMs, getNextExercisePathStartMs, isExerciseBallPath, isExercisePathValid, moveExerciseMarkerSelection, normalizeExercisePlayerRole, normalizeExerciseTimeline, removeExerciseLayer, resetExercisePathDuration, resizeExerciseDraftContent, setExercisePathDurationMs, setExercisePathStartMs, snapExerciseShotsToHoops, assignExerciseTimelineLanes, compactExerciseTimelineLanes, type ExerciseAnnotation, type ExerciseDraft, type ExerciseShotStyle, type ExerciseGoalSize, type ExerciseLayerKind, type ExerciseMarker, type ExercisePath, type ExercisePitchOrientation, type ExercisePlayerRole, type ExerciseTimelineEntry, type ExerciseTool, type ExerciseView } from "./exerciseTypes";
+import { readStorage, writeStorage } from "../../data/safeStorage";
+import { createId } from "../../ids";
+import { buildExerciseTimeline, canAddTeamPlayer, canTargetExercisePath, changeExerciseCourt, createExerciseMarkerCopy, EXERCISE_MAX_DURATION_MS, EXERCISE_MIN_DURATION_MS, EXERCISE_NATURAL_SPEEDS, formatRouteCount, getExerciseMarkerColor, getExercisePathNaturalDurationMs, getNextExercisePathStartMs, isExerciseBallPath, moveExerciseMarkerSelection, normalizeExerciseTimeline, removeExerciseLayer, resetExercisePathDuration, resizeExerciseDraftContent, setExercisePathDurationMs, setExercisePathStartMs, snapExerciseShotsToHoops, assignExerciseTimelineLanes, compactExerciseTimelineLanes, type ExerciseAnnotation, type ExerciseDraft, type ExerciseShotStyle, type ExerciseGoalSize, type ExerciseLayerKind, type ExerciseMarker, type ExercisePath, type ExercisePitchOrientation, type ExercisePlayerRole, type ExerciseTimelineEntry, type ExerciseTool, type ExerciseView } from "./exerciseTypes";
 
 interface ExercisePlannerProps { team: Team; theme: "light" | "dark"; shared?: boolean; onBack: () => void; onToggleTheme: () => void; }
 
@@ -85,38 +86,7 @@ function seedDraft(team: Team): ExerciseDraft {
 }
 
 function loadDraft(team: Team): ExerciseDraft {
-  const storageKey = `${EXERCISE_DRAFT_STORAGE_KEY}-${team.id}`;
-  const stored = readStorage(storageKey);
-  if (!stored) return seedDraft(team);
-  try {
-    const draft = JSON.parse(stored) as Partial<ExerciseDraft>;
-    if (!Array.isArray(draft.markers) || !Array.isArray(draft.paths)) {
-      // Autosave would replace the unreadable draft with the seed, so keep the original first.
-      preserveUnreadable(storageKey, stored);
-      return seedDraft(team);
-    }
-    const court = getExerciseCourt(draft.court);
-    const markers = draft.markers.map(marker => marker.kind === "player" ? { ...marker, role: normalizeExercisePlayerRole(marker.role) } : marker.kind === "goal" ? { ...marker, goalSize: (["small", "youth", "full"] as ExerciseGoalSize[]).includes(marker.goalSize as ExerciseGoalSize) ? marker.goalSize : "youth" } : marker);
-    return {
-      court: isExerciseCourtId(draft.court) ? draft.court : undefined,
-      name: typeof draft.name === "string" ? draft.name : "Nimetön harjoite",
-      notes: typeof draft.notes === "string" ? draft.notes : "",
-      exerciseTheme: typeof draft.exerciseTheme === "string" ? draft.exerciseTheme : "",
-      coachingPoints: typeof draft.coachingPoints === "string" ? draft.coachingPoints : "",
-      keyQuestions: typeof draft.keyQuestions === "string" ? draft.keyQuestions : "",
-      markers,
-      paths: normalizeExerciseTimeline(draft.paths.filter(path => isExercisePathValid(path, markers)), markers, court.pace),
-      annotations: Array.isArray(draft.annotations) ? draft.annotations : [],
-      goalSize: (["small", "youth", "full"] as ExerciseGoalSize[]).includes(draft.goalSize as ExerciseGoalSize) ? draft.goalSize as ExerciseGoalSize : "youth",
-      pitchPreset: court.presets.find(preset => preset.id === draft.pitchPreset)?.id ?? court.presets[0].id,
-      pitchOrientation: (["landscape", "portrait"] as ExercisePitchOrientation[]).includes(draft.pitchOrientation as ExercisePitchOrientation) ? draft.pitchOrientation as ExercisePitchOrientation : "landscape",
-      pitchStyle: court.styles.find(style => style.id === draft.pitchStyle)?.id ?? court.defaultStyle,
-      updatedAt: typeof draft.updatedAt === "string" ? draft.updatedAt : new Date().toISOString(),
-    };
-  } catch {
-    preserveUnreadable(storageKey, stored);
-    return seedDraft(team);
-  }
+  return readStoredExerciseDraft(team.id) ?? seedDraft(team);
 }
 
 export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleTheme }: ExercisePlannerProps) {
@@ -232,7 +202,7 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
     const shotStyle = style === "jump" ? undefined : style;
     if (passFinish.existing) { const id = passFinish.existing.id; updateDraft(current => ({ ...current, paths: current.paths.map(path => path.id === id ? { ...path, shotStyle } : path) })); return; }
     const startMs = Math.ceil(passFinish.arrival / 50) * 50 + 50;
-    updateDraft(current => ({ ...current, paths: [...normalizeExerciseTimeline(current.paths, current.markers, pace), { id: `path-${Date.now()}`, kind: "shot", fromId: passFinish.receiverId, toPoint: { ...passFinish.hoop }, startMs, shotStyle }] }));
+    updateDraft(current => ({ ...current, paths: [...normalizeExerciseTimeline(current.paths, current.markers, pace), { id: createId("path"), kind: "shot", fromId: passFinish.receiverId, toPoint: { ...passFinish.hoop }, startMs, shotStyle }] }));
   };
   // An empty lane always waits below the others, so a route can be moved onto a lane of its own. During a drag the number of
   // lanes is frozen: the timeline is anchored to the bottom of the screen, and a lane added mid-drag would push every lane
@@ -298,7 +268,7 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
       if (key !== "v" || !copiedMarker.current) return;
       event.preventDefault();
       const source = copiedMarker.current, sequence = pasteCount.current + 1;
-      const copy = createExerciseMarkerCopy(draft.markers, source, sequence, `${source.kind}-copy-${Date.now()}-${sequence}`, court.maxPlayersPerTeam);
+      const copy = createExerciseMarkerCopy(draft.markers, source, sequence, createId(`${source.kind}-copy`), court.maxPlayersPerTeam);
       if (!copy) {
         setPathError(`Joukkueen ${court.maxPlayersPerTeam} pelaajan raja on täynnä`);
         return;
@@ -469,7 +439,7 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
     const existing = savedExerciseId ? savedExercises.find(item => item.id === savedExerciseId) : undefined;
     const entry: SavedExercise = existing
       ? { ...existing, name: snapshot.name, draft: snapshot, updatedAt: now }
-      : { id: `exercise-${Date.now()}`, teamId: team.id, name: snapshot.name, draft: snapshot, createdAt: now, updatedAt: now };
+      : { id: createId("exercise"), teamId: team.id, name: snapshot.name, draft: snapshot, createdAt: now, updatedAt: now };
     const next = existing ? savedExercises.map(item => item.id === entry.id ? entry : item) : [entry, ...savedExercises];
     saveSavedExercises(next);
     setSavedExercises(next);
@@ -517,7 +487,7 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
   const addMarker = (kind: ExerciseTool, x: number, z: number) => {
     const teamColor = kind === "player-red" ? "red" : "blue";
     if ((kind === "player-blue" || kind === "player-red") && !canAddTeamPlayer(draft.markers, teamColor, court.maxPlayersPerTeam)) return;
-    const id = `${kind}-${Date.now()}`;
+    const id = createId(kind);
     const count = draft.markers.filter(marker => marker.kind === "player").length + 1;
     const goalSize = kind.startsWith("goal-") ? kind.slice(5) as ExerciseGoalSize : null;
     const marker: ExerciseMarker = goalSize
@@ -552,7 +522,7 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
       // On a court with baskets a shot is aimed by clicking a basket, never a player.
       if (tool === "shot" && shootsAtHoops) { setPathError(SHOOT_AT_HOOP_HINT); return; }
       if (!from || !to || !canTargetExercisePath(tool, from, to)) { setPathError(tool === "pass" ? "Valitse syötön kohteeksi pelaaja, pallo tai vapaa kenttäkohta" : tool === "shot" ? "Vedon voi kohdistaa maaliin tai vapaaseen kenttäkohtaan" : "Valitse reitin kohteeksi pelaaja, pallo tai vapaa kenttäkohta"); return; }
-      const pathId = `path-${Date.now()}`;
+      const pathId = createId("path");
       updateDraft(current => ({ ...current, paths: [...normalizeExerciseTimeline(current.paths, current.markers, pace), { id: pathId, kind: tool, fromId: selectedId, toId: id, startMs: getNextExercisePathStartMs(current.paths, current.markers, pace) }] }));
       setPathError(""); setSelectedId(null); setSelectedPathId(pathId); setTool("select"); return;
     }
@@ -587,7 +557,7 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
 
   const shootAtHoop = (hoop: { x: number; z: number }) => {
     if (tool !== "shot" || !selectedId) { setPathError("Valitse ensin heittäjä"); return; }
-    const pathId = `path-${Date.now()}`, shooterId = selectedId;
+    const pathId = createId("path"), shooterId = selectedId;
     updateDraft(current => ({ ...current, paths: [...normalizeExerciseTimeline(current.paths, current.markers, pace), { id: pathId, kind: "shot", fromId: shooterId, toPoint: { ...hoop }, startMs: getNextExercisePathStartMs(current.paths, current.markers, pace) }] }));
     setPathError(""); setSelectedId(null); setSelectedPathId(pathId); setTool("select");
   };
@@ -596,19 +566,19 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
     if (phase === "down" && (tool === "player-blue" || tool === "player-red" || tool === "ball" || tool === "cone" || tool === "tall-cone" || tool === "bench" || tool === "ladder" || tool === "dummy" || tool.startsWith("goal-"))) return addMarker(tool, x, z);
     if (phase === "down" && tool === "shot" && shootsAtHoops) { setPathError(SHOOT_AT_HOOP_HINT); return; }
     if (phase === "down" && (tool === "pass" || tool === "run" || tool === "dribble" || tool === "shot") && selectedId) {
-      const pathId = `path-${Date.now()}`;
+      const pathId = createId("path");
       updateDraft(current => ({ ...current, paths: [...normalizeExerciseTimeline(current.paths, current.markers, pace), { id: pathId, kind: tool, fromId: selectedId, toPoint: { x, z }, startMs: getNextExercisePathStartMs(current.paths, current.markers, pace) }] }));
       setPathError(""); setSelectedId(null); setSelectedPathId(pathId); setTool("select"); return;
     }
     if (phase === "down" && tool === "pass") { setPathError("Valitse ensin syötön lähtöpisteeksi pelaaja tai pallo"); return; }
     if (phase === "down" && tool === "text") {
-      const id = `annotation-${Date.now()}`;
+      const id = createId("annotation");
       updateDraft(current => ({ ...current, annotations: [...current.annotations, { id, kind: "text", text: "", color: ink, points: [{ x, z }] }] }));
       clearSelection(); setSelectedAnnotationId(id); setEditingTextId(id); setTool("select"); return;
     }
     if (!DRAW_TOOLS.includes(tool)) return;
     if (phase === "down") {
-      const id = `annotation-${Date.now()}`;
+      const id = createId("annotation");
       const item: ExerciseAnnotation = { id, kind: tool as ExerciseAnnotation["kind"], color: ink, width: inkWidth, points: [{ x, z }, { x, z }] };
       historyOpen.current = false; drawingGesture.current = true; drawingId.current = id; updateDraft(current => ({ ...current, annotations: [...current.annotations, item] }));
     } else if ((phase === "move" || phase === "up") && drawingId.current) {

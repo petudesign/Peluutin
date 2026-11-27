@@ -1,5 +1,7 @@
 import type { ExerciseDraft } from "./exerciseTypes";
 import { storedListLostItems } from "../../storage.ts";
+import { isRecord } from "../../validation.ts";
+import { normalizeExerciseDraft } from "./exerciseDraft.ts";
 import { preserveUnreadable, readStorage, removeStorage, writeStorage } from "../../data/safeStorage.ts";
 
 export const EXERCISE_DRAFT_STORAGE_KEY = "peluutin-exercise-draft-v1";
@@ -19,39 +21,29 @@ export interface ExerciseBackupData {
   savedExercises: SavedExercise[];
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
-
-function isDraft(value: unknown): value is ExerciseDraft {
-  return isRecord(value)
-    && typeof value.name === "string"
-    && typeof value.notes === "string"
-    && Array.isArray(value.markers)
-    && Array.isArray(value.paths)
-    && Array.isArray(value.annotations)
-    && typeof value.goalSize === "string"
-    && typeof value.pitchPreset === "string"
-    && typeof value.pitchOrientation === "string"
-    && typeof value.pitchStyle === "string";
+function parseSavedExercise(value: unknown): SavedExercise | null {
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value.teamId !== "string" || typeof value.name !== "string"
+    || typeof value.createdAt !== "string" || typeof value.updatedAt !== "string") return null;
+  const draft = normalizeExerciseDraft(value.draft);
+  return draft && { id: value.id, teamId: value.teamId, name: value.name, draft, createdAt: value.createdAt, updatedAt: value.updatedAt };
 }
 
-function isSavedExercise(value: unknown): value is SavedExercise {
-  return isRecord(value)
-    && typeof value.id === "string"
-    && typeof value.teamId === "string"
-    && typeof value.name === "string"
-    && isDraft(value.draft)
-    && typeof value.createdAt === "string"
-    && typeof value.updatedAt === "string";
-}
+const parseSavedExercises = (value: unknown): SavedExercise[] =>
+  Array.isArray(value) ? value.map(parseSavedExercise).filter((item): item is SavedExercise => item !== null) : [];
 
 export function readStoredExerciseDraft(teamId: string): ExerciseDraft | null {
+  const key = `${EXERCISE_DRAFT_STORAGE_KEY}-${teamId}`;
+  const raw = readStorage(key);
+  if (raw === null) return null;
+  let draft: ExerciseDraft | null = null;
   try {
-    const value: unknown = JSON.parse(readStorage(`${EXERCISE_DRAFT_STORAGE_KEY}-${teamId}`) || "null");
-    return isDraft(value) ? value : null;
+    draft = normalizeExerciseDraft(JSON.parse(raw));
   } catch {
-    return null;
+    draft = null;
   }
+  // Autosave would replace an unreadable draft with a new one, so keep the original first.
+  if (!draft) preserveUnreadable(key, raw);
+  return draft;
 }
 
 export function writeStoredExerciseDraft(teamId: string, draft: ExerciseDraft): void {
@@ -63,7 +55,7 @@ export function loadSavedExercises(): SavedExercise[] {
   let exercises: SavedExercise[] = [];
   try {
     const value: unknown = JSON.parse(raw || "[]");
-    exercises = Array.isArray(value) ? value.filter(isSavedExercise) : [];
+    exercises = parseSavedExercises(value);
   } catch {
     exercises = [];
   }
@@ -100,6 +92,19 @@ export function collectExerciseBackup(teamIds: string[]): ExerciseBackupData {
     if (draft) drafts[teamId] = draft;
   });
   return { drafts, savedExercises: loadSavedExercises() };
+}
+
+/** Reads the exercises part of a backup file, leaving out anything that is not a usable exercise. */
+export function parseExerciseBackup(value: unknown): ExerciseBackupData {
+  const data = isRecord(value) ? value : {};
+  const drafts: ExerciseBackupData["drafts"] = {};
+  if (isRecord(data.drafts)) {
+    Object.entries(data.drafts).forEach(([teamId, item]) => {
+      const draft = normalizeExerciseDraft(item);
+      if (draft) drafts[teamId] = draft;
+    });
+  }
+  return { drafts, savedExercises: parseSavedExercises(data.savedExercises) };
 }
 
 export function restoreExerciseBackup(data: ExerciseBackupData): void {

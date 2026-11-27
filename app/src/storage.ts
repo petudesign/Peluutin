@@ -1,14 +1,12 @@
 import type { ActiveMatch, FieldUnit, Formation, MatchRecord, Player, ScheduledMatch, Score, Team, TeamSize, Venue } from "./types";
 import { DEFAULT_SPORT, isSport } from "./sports.ts";
+import { isRecord } from "./validation.ts";
 
 export const NAME_MAX_LENGTH = 60;
 export const FORMATION_MAX_LENGTH = 12;
 export const MAX_FORMATIONS = 9;
 export const MAX_FORMATIONS_PER_TEAM_SIZE = 3;
 export const cleanName = (value: unknown): string => String(value || "").trim().slice(0, NAME_MAX_LENGTH);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 
 const parsePlayer = (value: unknown): Player | null => {

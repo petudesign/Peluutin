@@ -15,6 +15,7 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { GoalSheet, type GoalPrompt } from "./components/GoalSheet";
 import { matchRepository } from "./data/matchRepository";
 import { readStorage, writeStorage } from "./data/safeStorage";
+import { createId } from "./ids";
 import { SettingsDialog } from "./features/teams/SettingsDialog";
 import { AppSettingsDialog } from "./features/settings/AppSettingsDialog";
 import { AnalyticsView } from "./features/match/AnalyticsView";
@@ -379,28 +380,30 @@ export function App() {
     setTeams((current) => current.map((team) => team.id === settingsTeamId ? change(team) : team));
   };
 
-  const addTeam = () => {
-    const name = cleanName(newTeamName);
-    if (!name) return;
-    const team: Team = { id: `team-${Date.now()}`, name, sport, players: [], formations: defaultFormations, fieldUnits: [], history: [] };
+  const createTeam = (rawName: string, source: "settings" | "onboarding"): Team | null => {
+    const name = cleanName(rawName);
+    if (!name) return null;
+    const team: Team = { id: createId("team"), name, sport, players: [], formations: defaultFormations, fieldUnits: [], history: [] };
     setTeams((current) => [...current, team]);
-    setNewTeamName("");
     setSettingsTeamId(team.id);
+    analytics.track("team_created", { source });
+    return team;
+  };
+
+  const addTeam = () => {
+    const team = createTeam(newTeamName, "settings");
+    if (!team) return;
+    setNewTeamName("");
     setTeamNameDraft(team.name);
     setNewFormationTeamSize(team.formations[0]?.teamSize || 8);
-    analytics.track("team_created", { source: "settings" });
   };
 
   const createFirstTeam = () => {
-    const name = cleanName(onboardingTeamName);
-    if (!name) return;
-    const team: Team = { id: `team-${Date.now()}`, name, sport, players: [], formations: defaultFormations, fieldUnits: [], history: [] };
-    setTeams((current) => [...current, team]);
+    const team = createTeam(onboardingTeamName, "onboarding");
+    if (!team) return;
     setOnboardingTeamName("");
     activateTeam(team);
-    setSettingsTeamId(team.id);
     setOnboardingPlayerTeamId(team.id);
-    analytics.track("team_created", { source: "onboarding" });
   };
 
   const deleteTeam = () => {
@@ -437,7 +440,7 @@ export function App() {
     const name = cleanName(newPlayerName);
     if (!name) return;
     const player = {
-      id: Date.now(),
+      id: createId("player"),
       name,
       number: settingsRoster.reduce((max, item) => Math.max(max, item.number || 0), 0) + 1,
     };
@@ -500,7 +503,7 @@ export function App() {
     updateSettingsTeam((team) => {
       const validPlayerIds = [...new Set(playerIds.filter((id) => team.players.some((player) => player.id === id)))].slice(0, 5);
       if (!validPlayerIds.length || team.fieldUnits.some((unit) => unit.name.toLocaleLowerCase("fi") === normalizedName.toLocaleLowerCase("fi"))) return team;
-      return { ...team, fieldUnits: [...team.fieldUnits, { id: `unit-${Date.now()}`, name: normalizedName, playerIds: validPlayerIds }] };
+      return { ...team, fieldUnits: [...team.fieldUnits, { id: createId("unit"), name: normalizedName, playerIds: validPlayerIds }] };
     });
   };
 
@@ -519,7 +522,7 @@ export function App() {
   };
 
   const currentMatchData = (): MatchRecord => ({
-    id: `match-${Date.now()}`,
+    id: createId("match"),
     playedAt: new Date().toISOString(),
     opponent,
     venue,
@@ -693,7 +696,7 @@ export function App() {
     const nextOpponent = cleanName(opponentDraft);
     if (!nextOpponent || !newMatchTeam || scheduledStartError(new Date(scheduledAt), newMatchTeam.id, scheduledMatches)) return;
     const scheduled: ScheduledMatch = {
-      id: `scheduled-${Date.now()}`,
+      id: createId("scheduled"),
       scheduledAt,
       teamId: newMatchTeam.id,
       opponent: nextOpponent,
