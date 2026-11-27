@@ -88,3 +88,25 @@ test("trusts the stored slots when a formation's team size disagrees with them",
   const [team] = parseTeams(JSON.stringify([{ id: "team-1", name: "FC", players: [], formations: [{ id: "x", name: "4–4–2", teamSize: 8, slots }] }]), fallbackFormations);
   assert.equal(team.formations[0].teamSize, 11);
 });
+
+test("notices when parsing stored teams would drop data", async () => {
+  const { storedTeamsLostData, storedListLostItems } = await import("../src/storage.ts");
+  const valid = [{ id: "team-1", name: "A", players: [{ id: 1, name: "P", number: 1 }], history: [] }];
+  const raw = JSON.stringify(valid);
+  assert.equal(storedTeamsLostData(raw, parseTeams(raw, fallbackFormations)), false);
+  assert.equal(storedTeamsLostData(null, []), false);
+  assert.equal(storedTeamsLostData("{bad json", []), true);
+
+  const badPlayer = JSON.stringify([{ ...valid[0], players: [...valid[0].players, { id: 2 }] }]);
+  assert.equal(storedTeamsLostData(badPlayer, parseTeams(badPlayer, fallbackFormations)), true);
+
+  const badHistory = JSON.stringify([{ ...valid[0], history: [{ id: "m1" }] }]);
+  assert.equal(storedTeamsLostData(badHistory, parseTeams(badHistory, fallbackFormations)), true);
+
+  const badTeam = JSON.stringify([...valid, { id: 5 }]);
+  assert.equal(storedTeamsLostData(badTeam, parseTeams(badTeam, fallbackFormations)), true);
+
+  assert.equal(storedListLostItems("[1,2]", 2), false);
+  assert.equal(storedListLostItems("[1,2]", 1), true);
+  assert.equal(storedListLostItems("nope", 0), true);
+});

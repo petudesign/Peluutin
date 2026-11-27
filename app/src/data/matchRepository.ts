@@ -1,4 +1,5 @@
-import { parseActiveMatch, parseScheduledMatches, parseTeams } from "../storage";
+import { parseActiveMatch, parseScheduledMatches, parseTeams, storedListLostItems, storedTeamsLostData } from "../storage";
+import { preserveUnreadable, readStorage, removeStorage, writeStorage } from "./safeStorage";
 import type { ActiveMatch, Formation, ScheduledMatch, Sport, Team } from "../types";
 import { SPORTS } from "../sports";
 
@@ -9,15 +10,19 @@ type StoredActiveMatches = Partial<Record<Sport, ActiveMatch>> & { legacy?: Acti
 
 export const matchRepository = {
   loadTeams(defaultFormations: Formation[]): Team[] {
-    return parseTeams(localStorage.getItem(TEAMS_KEY), defaultFormations);
+    const raw = readStorage(TEAMS_KEY);
+    const teams = parseTeams(raw, defaultFormations);
+    // The app saves the parsed teams straight back, so anything parsing dropped would be lost for good.
+    if (raw !== null && storedTeamsLostData(raw, teams)) preserveUnreadable(TEAMS_KEY, raw);
+    return teams;
   },
 
   saveTeams(teams: Team[]): void {
-    localStorage.setItem(TEAMS_KEY, JSON.stringify(teams));
+    writeStorage(TEAMS_KEY, JSON.stringify(teams));
   },
 
   loadActiveMatch(sport?: Sport, teamIds?: string[]): ActiveMatch | null {
-    const raw = localStorage.getItem(ACTIVE_MATCH_KEY);
+    const raw = readStorage(ACTIVE_MATCH_KEY);
     if (!sport) return parseActiveMatch(raw);
     try {
       const value: unknown = JSON.parse(raw || "null");
@@ -38,7 +43,7 @@ export const matchRepository = {
   saveActiveMatch(match: ActiveMatch | null, sport: Sport): void {
     let matches: StoredActiveMatches = {};
     try {
-      const value: unknown = JSON.parse(localStorage.getItem(ACTIVE_MATCH_KEY) || "null");
+      const value: unknown = JSON.parse(readStorage(ACTIVE_MATCH_KEY) || "null");
       if (value && typeof value === "object" && !Array.isArray(value) && "teamId" in value) {
         const legacy = parseActiveMatch(JSON.stringify(value));
         if (legacy) matches.legacy = legacy;
@@ -53,15 +58,18 @@ export const matchRepository = {
       if (matches.legacy?.teamId === match.teamId) delete matches.legacy;
     }
     else delete matches[sport];
-    if (SPORTS.some((item) => matches[item.id]) || matches.legacy) localStorage.setItem(ACTIVE_MATCH_KEY, JSON.stringify(matches));
-    else localStorage.removeItem(ACTIVE_MATCH_KEY);
+    if (SPORTS.some((item) => matches[item.id]) || matches.legacy) writeStorage(ACTIVE_MATCH_KEY, JSON.stringify(matches));
+    else removeStorage(ACTIVE_MATCH_KEY);
   },
 
   loadScheduledMatches(): ScheduledMatch[] {
-    return parseScheduledMatches(localStorage.getItem(SCHEDULED_MATCHES_KEY));
+    const raw = readStorage(SCHEDULED_MATCHES_KEY);
+    const matches = parseScheduledMatches(raw);
+    if (storedListLostItems(raw, matches.length)) preserveUnreadable(SCHEDULED_MATCHES_KEY, raw!);
+    return matches;
   },
 
   saveScheduledMatches(matches: ScheduledMatch[]): void {
-    localStorage.setItem(SCHEDULED_MATCHES_KEY, JSON.stringify(matches));
+    writeStorage(SCHEDULED_MATCHES_KEY, JSON.stringify(matches));
   },
 };

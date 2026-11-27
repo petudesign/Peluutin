@@ -1,4 +1,5 @@
 import type { PostHog } from "posthog-js";
+import { readStorage, writeStorage } from "./data/safeStorage";
 import { matchDurationBucket, sanitizeAnalyticsEvent, type MatchDurationBucket } from "./analyticsEvents";
 
 const CONSENT_KEY = "peluutin-analytics-consent-v2";
@@ -50,7 +51,7 @@ export const analytics = {
   isConfigured: () => Boolean(POSTHOG_KEY),
 
   getConsent: (): AnalyticsConsent | null => {
-    const value = localStorage.getItem(CONSENT_KEY);
+    const value = readStorage(CONSENT_KEY);
     return value === "granted" || value === "denied" ? value : null;
   },
 
@@ -63,7 +64,7 @@ export const analytics = {
   },
 
   setConsent: (choice: AnalyticsConsent) => {
-    localStorage.setItem(CONSENT_KEY, choice);
+    writeStorage(CONSENT_KEY, choice);
     if (!POSTHOG_KEY) return;
 
     if (choice === "granted") {

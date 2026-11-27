@@ -8,6 +8,7 @@ import { ExerciseLayersPanel } from "./ExerciseLayersPanel";
 import { EXERCISE_DRAFT_STORAGE_KEY, exerciseDraftContentKey, loadSavedExercises, saveSavedExercises, writeStoredExerciseDraft, type SavedExercise } from "./exerciseStorage";
 import { createExerciseShareDraft, decodeExerciseShare, encodeExerciseShareCompressed } from "./exerciseSharing";
 import { downloadExerciseImage } from "./exerciseImageExport";
+import { preserveUnreadable, readStorage, writeStorage } from "../../data/safeStorage";
 import { buildExerciseTimeline, canAddTeamPlayer, canTargetExercisePath, changeExerciseCourt, createExerciseMarkerCopy, EXERCISE_MAX_DURATION_MS, EXERCISE_MIN_DURATION_MS, EXERCISE_NATURAL_SPEEDS, formatRouteCount, getExerciseMarkerColor, getExercisePathNaturalDurationMs, getNextExercisePathStartMs, isExerciseBallPath, isExercisePathValid, moveExerciseMarkerSelection, normalizeExercisePlayerRole, normalizeExerciseTimeline, removeExerciseLayer, resetExercisePathDuration, resizeExerciseDraftContent, setExercisePathDurationMs, setExercisePathStartMs, snapExerciseShotsToHoops, assignExerciseTimelineLanes, compactExerciseTimelineLanes, type ExerciseAnnotation, type ExerciseDraft, type ExerciseShotStyle, type ExerciseGoalSize, type ExerciseLayerKind, type ExerciseMarker, type ExercisePath, type ExercisePitchOrientation, type ExercisePlayerRole, type ExerciseTimelineEntry, type ExerciseTool, type ExerciseView } from "./exerciseTypes";
 
 interface ExercisePlannerProps { team: Team; theme: "light" | "dark"; shared?: boolean; onBack: () => void; onToggleTheme: () => void; }
@@ -84,11 +85,16 @@ function seedDraft(team: Team): ExerciseDraft {
 }
 
 function loadDraft(team: Team): ExerciseDraft {
+  const storageKey = `${EXERCISE_DRAFT_STORAGE_KEY}-${team.id}`;
+  const stored = readStorage(storageKey);
+  if (!stored) return seedDraft(team);
   try {
-    const stored = localStorage.getItem(`${EXERCISE_DRAFT_STORAGE_KEY}-${team.id}`);
-    if (!stored) return seedDraft(team);
     const draft = JSON.parse(stored) as Partial<ExerciseDraft>;
-    if (!Array.isArray(draft.markers) || !Array.isArray(draft.paths)) return seedDraft(team);
+    if (!Array.isArray(draft.markers) || !Array.isArray(draft.paths)) {
+      // Autosave would replace the unreadable draft with the seed, so keep the original first.
+      preserveUnreadable(storageKey, stored);
+      return seedDraft(team);
+    }
     const court = getExerciseCourt(draft.court);
     const markers = draft.markers.map(marker => marker.kind === "player" ? { ...marker, role: normalizeExercisePlayerRole(marker.role) } : marker.kind === "goal" ? { ...marker, goalSize: (["small", "youth", "full"] as ExerciseGoalSize[]).includes(marker.goalSize as ExerciseGoalSize) ? marker.goalSize : "youth" } : marker);
     return {
@@ -108,6 +114,7 @@ function loadDraft(team: Team): ExerciseDraft {
       updatedAt: typeof draft.updatedAt === "string" ? draft.updatedAt : new Date().toISOString(),
     };
   } catch {
+    preserveUnreadable(storageKey, stored);
     return seedDraft(team);
   }
 }
@@ -132,7 +139,7 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
   const [routesOpen, setRoutesOpen] = useState(false);
-  const [hideNames, setHideNames] = useState(() => shared || localStorage.getItem(HIDE_NAMES_KEY) !== "false");
+  const [hideNames, setHideNames] = useState(() => shared || readStorage(HIDE_NAMES_KEY) !== "false");
   const [playing, setPlaying] = useState(false);
   const [playbackStartedAt, setPlaybackStartedAt] = useState(0);
   const [playbackElapsedMs, setPlaybackElapsedMs] = useState(0);
@@ -162,7 +169,7 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
   const [playerTeam, setPlayerTeam] = useState<"blue" | "red">("blue");
   const [playerColor, setPlayerColor] = useState(DRAW_COLORS[2]);
   const [pathError, setPathError] = useState("");
-  const [toolSide, setToolSide] = useState<"left" | "right">(() => localStorage.getItem(TOOL_SIDE_KEY) === "left" ? "left" : "right");
+  const [toolSide, setToolSide] = useState<"left" | "right">(() => readStorage(TOOL_SIDE_KEY) === "left" ? "left" : "right");
   const history = useRef<ExerciseDraft[]>([]);
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -422,11 +429,18 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
   }, [draft, shared, team.id, viewOnly]);
 
   const shareExercise = async () => {
-    const url = `${window.location.origin}${window.location.pathname}#harjoite=${await encodeExerciseShareCompressed(createExerciseShareDraft(draft, shareWithoutNames))}`;
-    await navigator.clipboard.writeText(url);
-    setShareMenuOpen(false);
-    setShareLabel("Linkki kopioitu");
-    window.setTimeout(() => setShareLabel("Kopioi jakolinkki"), 1800);
+    try {
+      const url = `${window.location.origin}${window.location.pathname}#harjoite=${await encodeExerciseShareCompressed(createExerciseShareDraft(draft, shareWithoutNames))}`;
+      // The clipboard is refused without HTTPS or permission, and older browsers do not have it at all.
+      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(url);
+      setShareMenuOpen(false);
+      setShareLabel("Linkki kopioitu");
+      window.setTimeout(() => setShareLabel("Kopioi jakolinkki"), 1800);
+    } catch {
+      setShareLabel("Kopiointi epäonnistui");
+      window.setTimeout(() => setShareLabel("Kopioi jakolinkki"), 2400);
+    }
   };
 
   const exportExerciseImage = async () => {
@@ -748,7 +762,7 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
 
   return <main className="exercise-shell">
     <section className={`exercise-desktop-app exercise-tools-${toolSide}`}>
-      <header className="exercise-header"><div className="exercise-header-inner"><button className="exercise-icon-button exercise-back-left" onClick={onBack} title="Takaisin otteluihin"><ArrowLeft size={18} /></button><button className="exercise-brand" onClick={onBack} aria-label="Peluutin Ottelut -näkymään"><img src="/favicon.svg" alt="" /><span className="exercise-brand-lockup"><b>Peluutin</b><small>Harjoitteet</small></span></button><span className="exercise-divider" /><label className="exercise-title-editor"><input className="exercise-title-input" size={Math.max(12, Math.min(32, draft.name.length + 1))} value={draft.name} onChange={event => updateDraft(current => ({ ...current, name: event.target.value.slice(0, 60) }))} aria-label="Harjoitteen nimi" /><Pencil size={14} aria-hidden="true" /></label><div className="exercise-title-actions"><button className={`exercise-save-trigger ${isSavedVersion ? "is-saved" : ""}`} onClick={saveExercise} disabled={isSavedVersion}><BookmarkPlus size={15} />{isSavedVersion ? "Tallennettu" : "Tallenna"}</button><button className="exercise-icon-button" onClick={() => setLibraryOpen(true)} title="Tallennetut harjoitteet" aria-label="Tallennetut harjoitteet"><FolderOpen size={18} /></button></div><div className="exercise-header-actions"><div className="exercise-sport-control" ref={sportMenuRef}><button className="exercise-share-trigger exercise-sport-trigger" onClick={() => setSportMenuOpen(current => !current)} aria-expanded={sportMenuOpen} aria-haspopup="menu" aria-label={`Laji: ${court.label}`}>{court.label}<ChevronDown size={14} aria-hidden="true" /></button>{sportMenuOpen && <div className="exercise-share-menu exercise-sport-menu" role="menu" aria-label="Valitse laji">{EXERCISE_COURT_LIST.map(item => <button key={item.id} role="menuitemradio" aria-checked={court.id === item.id} className={court.id === item.id ? "active" : ""} onClick={() => { updateDraft(current => changeExerciseCourt(current, item.id)); setSportMenuOpen(false); }}>{item.label}{court.id === item.id && <Check size={14} aria-hidden="true" />}</button>)}</div>}</div><div className={`exercise-view-switch ${view === "3d" ? "is-3d" : ""}`}><span className="exercise-view-switch-thumb" aria-hidden="true" /><button className={view === "2d" ? "active" : ""} onClick={() => setView("2d")}>2D</button><button className={view === "3d" ? "active" : ""} onClick={() => setView("3d")}>3D</button></div><button className={`exercise-icon-button ${hideNames ? "active" : ""}`} onClick={() => setHideNames(current => { const next = !current; localStorage.setItem(HIDE_NAMES_KEY, String(next)); return next; })} title={hideNames ? "Näytä nimet" : "Piilota nimet"} aria-label={hideNames ? "Näytä nimet" : "Piilota nimet"} aria-pressed={hideNames}>{hideNames ? <EyeOff size={18} /> : <Eye size={18} />}</button><button className="exercise-icon-button" onClick={onToggleTheme} title={theme === "dark" ? "Vaihda vaaleaan teemaan" : "Vaihda tummaan teemaan"} aria-label={theme === "dark" ? "Vaihda vaaleaan teemaan" : "Vaihda tummaan teemaan"}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button></div></div></header>
+      <header className="exercise-header"><div className="exercise-header-inner"><button className="exercise-icon-button exercise-back-left" onClick={onBack} title="Takaisin otteluihin"><ArrowLeft size={18} /></button><button className="exercise-brand" onClick={onBack} aria-label="Peluutin Ottelut -näkymään"><img src="/favicon.svg" alt="" /><span className="exercise-brand-lockup"><b>Peluutin</b><small>Harjoitteet</small></span></button><span className="exercise-divider" /><label className="exercise-title-editor"><input className="exercise-title-input" size={Math.max(12, Math.min(32, draft.name.length + 1))} value={draft.name} onChange={event => updateDraft(current => ({ ...current, name: event.target.value.slice(0, 60) }))} aria-label="Harjoitteen nimi" /><Pencil size={14} aria-hidden="true" /></label><div className="exercise-title-actions"><button className={`exercise-save-trigger ${isSavedVersion ? "is-saved" : ""}`} onClick={saveExercise} disabled={isSavedVersion}><BookmarkPlus size={15} />{isSavedVersion ? "Tallennettu" : "Tallenna"}</button><button className="exercise-icon-button" onClick={() => setLibraryOpen(true)} title="Tallennetut harjoitteet" aria-label="Tallennetut harjoitteet"><FolderOpen size={18} /></button></div><div className="exercise-header-actions"><div className="exercise-sport-control" ref={sportMenuRef}><button className="exercise-share-trigger exercise-sport-trigger" onClick={() => setSportMenuOpen(current => !current)} aria-expanded={sportMenuOpen} aria-haspopup="menu" aria-label={`Laji: ${court.label}`}>{court.label}<ChevronDown size={14} aria-hidden="true" /></button>{sportMenuOpen && <div className="exercise-share-menu exercise-sport-menu" role="menu" aria-label="Valitse laji">{EXERCISE_COURT_LIST.map(item => <button key={item.id} role="menuitemradio" aria-checked={court.id === item.id} className={court.id === item.id ? "active" : ""} onClick={() => { updateDraft(current => changeExerciseCourt(current, item.id)); setSportMenuOpen(false); }}>{item.label}{court.id === item.id && <Check size={14} aria-hidden="true" />}</button>)}</div>}</div><div className={`exercise-view-switch ${view === "3d" ? "is-3d" : ""}`}><span className="exercise-view-switch-thumb" aria-hidden="true" /><button className={view === "2d" ? "active" : ""} onClick={() => setView("2d")}>2D</button><button className={view === "3d" ? "active" : ""} onClick={() => setView("3d")}>3D</button></div><button className={`exercise-icon-button ${hideNames ? "active" : ""}`} onClick={() => setHideNames(current => { const next = !current; writeStorage(HIDE_NAMES_KEY, String(next)); return next; })} title={hideNames ? "Näytä nimet" : "Piilota nimet"} aria-label={hideNames ? "Näytä nimet" : "Piilota nimet"} aria-pressed={hideNames}>{hideNames ? <EyeOff size={18} /> : <Eye size={18} />}</button><button className="exercise-icon-button" onClick={onToggleTheme} title={theme === "dark" ? "Vaihda vaaleaan teemaan" : "Vaihda tummaan teemaan"} aria-label={theme === "dark" ? "Vaihda vaaleaan teemaan" : "Vaihda tummaan teemaan"}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button></div></div></header>
 
       <section className={`exercise-stage ${routesOpen ? "timeline-open" : ""}`}><ExerciseCanvas court={draft.court} theme={theme} view={view} tool={tool} markers={draft.markers} paths={draft.paths} annotations={draft.annotations} goalSize={draft.goalSize} pitchPreset={draft.pitchPreset} pitchOrientation={draft.pitchOrientation} pitchStyle={draft.pitchStyle} showNames={!hideNames && !exportHideNames} selectedIds={selectedIds} selectedAnnotationIds={selectedAnnotationIds} selectedAnnotationId={selectedAnnotationId} selectedPathId={selectedPathId} editingTextId={editingTextId} playbackPositionMs={playbackPositionMs} showPlaybackFrame={playing || scrubbing || playbackElapsedMs > 0} onSelect={selectMarker} onBoxSelect={selectMarkerBox} onSelectAnnotation={selectAnnotation} onSelectPath={selectPath} onChangeText={(id, text) => updateDraft(current => ({ ...current, annotations: current.annotations.map(annotation => annotation.id === id ? { ...annotation, text } : annotation) }))} onFinishTextEdit={finishTextEdit} onMove={(id, x, z) => updateDraft(current => ({ ...current, markers: moveExerciseMarkerSelection(current.markers, selectedIds.includes(id) ? selectedIds : [id], id, x, z, getExercisePitchDimensions(current.court, current.pitchPreset)) }))} onPitchPointer={pitchPointer} onHoopPointer={shootAtHoop} onEraseAnnotation={id => updateDraft(current => ({ ...current, annotations: current.annotations.filter(annotation => annotation.id !== id) }))} /><div className="exercise-stage-hint">{hint}</div></section>
 
@@ -765,7 +779,7 @@ export function ExercisePlanner({ team, theme, shared = false, onBack, onToggleT
         <button className={layersOpen ? "active" : ""} onClick={() => { setLayersOpen(current => !current); setNotesOpen(false); }} title="Tasot" aria-label="Tasot" aria-expanded={layersOpen} aria-controls="exercise-layers-panel"><Layers3 size={19} /></button>
         <button className={notesOpen ? "active" : ""} onClick={() => { setNotesOpen(current => !current); setLayersOpen(false); }} title="Harjoitteen tiedot" aria-label="Harjoitteen tiedot"><StickyNote size={19} /></button>
         <button className={`${tool === "erase" ? "active" : ""} tool-break`} onClick={() => armTool("erase")} title="Pyyhi" aria-label="Pyyhi"><Eraser size={19} /></button>
-        <button className="tool-break" onClick={() => setToolSide(current => { const next = current === "right" ? "left" : "right"; localStorage.setItem(TOOL_SIDE_KEY, next); return next; })} title={`Siirrä työkalut ${toolSide === "right" ? "vasemmalle" : "oikealle"}`} aria-label={`Siirrä työkalut ${toolSide === "right" ? "vasemmalle" : "oikealle"}`}>{toolSide === "right" ? <PanelLeft size={19} /> : <PanelRight size={19} />}</button>
+        <button className="tool-break" onClick={() => setToolSide(current => { const next = current === "right" ? "left" : "right"; writeStorage(TOOL_SIDE_KEY, next); return next; })} title={`Siirrä työkalut ${toolSide === "right" ? "vasemmalle" : "oikealle"}`} aria-label={`Siirrä työkalut ${toolSide === "right" ? "vasemmalle" : "oikealle"}`}>{toolSide === "right" ? <PanelLeft size={19} /> : <PanelRight size={19} />}</button>
       </aside>
 
       {layersOpen && <ExerciseLayersPanel draft={draft} selectedMarkerIds={selectedIds} selectedPathId={selectedPathId} selectedAnnotationIds={selectedAnnotationIds} onSelect={selectLayer} onRemove={removeLayer} onClose={() => setLayersOpen(false)} />}

@@ -14,6 +14,7 @@ import { GamesDialog } from "./features/match/GamesDialog";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { GoalSheet, type GoalPrompt } from "./components/GoalSheet";
 import { matchRepository } from "./data/matchRepository";
+import { readStorage, writeStorage } from "./data/safeStorage";
 import { SettingsDialog } from "./features/teams/SettingsDialog";
 import { AppSettingsDialog } from "./features/settings/AppSettingsDialog";
 import { AnalyticsView } from "./features/match/AnalyticsView";
@@ -39,7 +40,7 @@ const defaultFormations: Formation[] = [
 }));
 
 const initialTeams = matchRepository.loadTeams(defaultFormations);
-const storedSport = localStorage.getItem("peluutin-sport");
+const storedSport = readStorage("peluutin-sport");
 const initialSport: Sport = isSport(storedSport) ? storedSport : DEFAULT_SPORT;
 const initialActiveMatch = matchRepository.loadActiveMatch(initialSport, initialTeams.filter((team) => team.sport === initialSport).map((team) => team.id));
 const initialScheduledMatches = matchRepository.loadScheduledMatches();
@@ -53,7 +54,7 @@ const formatTime = (seconds: number) =>
 
 export function App() {
   const [activeFeature, setActiveFeature] = useState<"matches" | "exercises">(() => window.location.hash === "#harjoitteet" || window.location.hash.startsWith("#harjoite=") ? "exercises" : "matches");
-  const [theme, setTheme] = useState<"light" | "dark">(() => localStorage.getItem("peluutin-theme") === "dark" ? "dark" : "light");
+  const [theme, setTheme] = useState<"light" | "dark">(() => readStorage("peluutin-theme") === "dark" ? "dark" : "light");
   const [teams, setTeams] = useState(initialTeams);
   const [sport, setSport] = useState<Sport>(initialSport);
   const [teamId, setTeamId] = useState(initialTeam?.id || "");
@@ -145,12 +146,12 @@ export function App() {
   };
 
   useEffect(() => {
-    localStorage.setItem("peluutin-sport", sport);
+    writeStorage("peluutin-sport", sport);
   }, [sport]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("peluutin-theme", theme);
+    writeStorage("peluutin-theme", theme);
   }, [theme]);
 
   useEffect(() => {

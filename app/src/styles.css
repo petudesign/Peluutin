@@ -3351,6 +3351,51 @@ input::-webkit-date-and-time-value { text-align: left; }
   .exercise-shared .exercise-playback { max-width: 100%; }
 }
 
+.storage-warning {
+  position: fixed;
+  z-index: 1001;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 720px;
+  margin-inline: auto;
+  padding: 14px 16px;
+  color: #3b1d00;
+  background: #fff1d6;
+  border: 1px solid #e0a43a;
+  border-radius: 14px;
+  box-shadow: 0 14px 40px rgb(0 0 0 / 25%);
+}
+
+.storage-warning p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.storage-warning button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  color: #fff;
+  background: #8a4b00;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .storage-warning {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
 .analytics-consent {
   position: fixed;
   z-index: 1000;

@@ -5,6 +5,7 @@ import { App } from "./App";
 import { analytics } from "./analytics";
 import { AnalyticsConsent } from "./components/AnalyticsConsent";
 import { AppErrorBoundary } from "./components/AppErrorBoundary";
+import { StorageWarning } from "./components/StorageWarning";
 import "./styles.css";
 
 const root = document.getElementById("root");
@@ -21,6 +22,7 @@ createRoot(root).render(
     <AppErrorBoundary>
       <App />
     </AppErrorBoundary>
+    <StorageWarning />
     <AnalyticsConsent />
     <Analytics />
   </React.StrictMode>,

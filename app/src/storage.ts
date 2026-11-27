@@ -1,4 +1,4 @@
-import type { ActiveMatch, FieldUnit, Formation, MatchRecord, Player, ScheduledMatch, Score, Sport, Team, TeamSize, Venue } from "./types";
+import type { ActiveMatch, FieldUnit, Formation, MatchRecord, Player, ScheduledMatch, Score, Team, TeamSize, Venue } from "./types";
 import { DEFAULT_SPORT, isSport } from "./sports.ts";
 
 export const NAME_MAX_LENGTH = 60;
@@ -9,6 +9,7 @@ export const cleanName = (value: unknown): string => String(value || "").trim().
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
+
 
 const parsePlayer = (value: unknown): Player | null => {
   if (!isRecord(value) || !["string", "number"].includes(typeof value.id) || typeof value.name !== "string") return null;
@@ -148,4 +149,32 @@ export function parseScheduledMatches(raw: string | null): ScheduledMatch[] {
   } catch {
     return [];
   }
+}
+
+const parseJsonArray = (raw: string): unknown[] | null => {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+/** True when parsing a stored list dropped entries, so saving the parsed list would lose them. */
+export function storedListLostItems(raw: string | null, parsedCount: number): boolean {
+  if (raw === null) return false;
+  const values = parseJsonArray(raw);
+  return values === null || values.length !== parsedCount;
+}
+
+/** Like storedListLostItems, but also counts the players and match history inside each team. */
+export function storedTeamsLostData(raw: string | null, teams: Team[]): boolean {
+  if (raw === null) return false;
+  const values = parseJsonArray(raw);
+  if (values === null || values.length !== teams.length) return true;
+  const countInside = (field: "players" | "history") =>
+    values.reduce<number>((sum, value) => sum + (isRecord(value) && Array.isArray(value[field]) ? value[field].length : 0), 0);
+  const parsedPlayers = teams.reduce((sum, team) => sum + team.players.length, 0);
+  const parsedHistory = teams.reduce((sum, team) => sum + team.history.length, 0);
+  return countInside("players") !== parsedPlayers || countInside("history") !== parsedHistory;
 }
