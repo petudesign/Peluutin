@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { buildMatchXlsx } from "./export.js";
 import { createFormation, reorderLineup, preferredFormation } from "./formation.js";
 import { cleanName, FORMATION_MAX_LENGTH, MAX_FORMATIONS_PER_TEAM_SIZE, NAME_MAX_LENGTH } from "./storage.js";
@@ -27,6 +27,8 @@ import { GoalSheet, type GoalPrompt } from "./components/GoalSheet";
 import { matchRepository } from "./data/matchRepository";
 import { readStorage, writeStorage } from "./data/safeStorage";
 import { createId } from "./ids";
+import { useBodyScrollLock } from "./hooks/useBodyScrollLock";
+import { useMatchClock } from "./hooks/useMatchClock";
 import { SettingsDialog } from "./features/teams/SettingsDialog";
 import { AppSettingsDialog } from "./features/settings/AppSettingsDialog";
 import { AnalyticsView } from "./features/match/AnalyticsView";
@@ -122,14 +124,12 @@ export function App() {
   );
   const [selectedBenchIds, setSelectedBenchIds] = useState<PlayerId[]>([]);
   const [selectedFieldIndexes, setSelectedFieldIndexes] = useState<number[]>([]);
-  const [seconds, setSeconds] = useState(restoredMatch?.seconds || 0);
-  const [running, setRunning] = useState(restoredMatch?.clockRunning === true);
-  const [startedAt, setStartedAt] = useState(restoredMatch?.startedAt);
-  const clockStartedAtRef = useRef<number | undefined>(undefined);
   const [score, setScore] = useState<Score>(restoredMatch?.score || [0, 0]);
   const [minutes, setMinutes] = useState(
     restoredMatch?.minutes || Object.fromEntries((initialTeam?.players || []).map((p) => [p.id, 0])),
   );
+  const { seconds, setSeconds, running, setRunning, startedAt, setStartedAt, clockStartedAtRef, toggleClock } =
+    useMatchClock(restoredMatch, lineup, setMinutes);
   const [goals, setGoals] = useState(restoredMatch?.goals || {});
   const [goalPrompt, setGoalPrompt] = useState<GoalPrompt | null>(null);
   const [scheduledMatches, setScheduledMatches] = useState<ScheduledMatch[]>(initialScheduledMatches);
@@ -286,9 +286,8 @@ export function App() {
     sport,
   ]);
 
-  useEffect(() => {
-    const modalOpen =
-      settingsOpen ||
+  useBodyScrollLock(
+    settingsOpen ||
       appSettingsOpen ||
       newMatchOpen ||
       gamesOpen ||
@@ -296,53 +295,8 @@ export function App() {
       endMatchOpen ||
       discardMatchOpen ||
       resetClockOpen ||
-      deleteTeamOpen;
-    if (!modalOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [
-    settingsOpen,
-    appSettingsOpen,
-    newMatchOpen,
-    gamesOpen,
-    analyticsOpen,
-    endMatchOpen,
-    discardMatchOpen,
-    resetClockOpen,
-    deleteTeamOpen,
-  ]);
-
-  useEffect(() => {
-    if (!running || !startedAt) return;
-    if (clockStartedAtRef.current === undefined) {
-      const restoredSeconds = Math.max(seconds, Math.floor(Math.max(0, Date.now() - startedAt) / 1000));
-      clockStartedAtRef.current = performance.now() - restoredSeconds * 1000;
-    }
-    const syncClock = () => {
-      const nextSeconds = Math.max(seconds, Math.floor((performance.now() - clockStartedAtRef.current!) / 1000));
-      const delta = nextSeconds - seconds;
-      if (delta <= 0) return;
-      setSeconds(nextSeconds);
-      setMinutes((current) => {
-        const next = { ...current };
-        lineup.filter(Boolean).forEach((id) => {
-          next[id] = (next[id] || 0) + delta;
-        });
-        return next;
-      });
-    };
-    const timer = setInterval(syncClock, 1000);
-    document.addEventListener("visibilitychange", syncClock);
-    window.addEventListener("focus", syncClock);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", syncClock);
-      window.removeEventListener("focus", syncClock);
-    };
-  }, [running, startedAt, seconds, lineup]);
+      deleteTeamOpen,
+  );
 
   const activateTeam = (nextTeam: Team) => {
     const nextFormation = preferredFormation(nextTeam) || defaultFormations[0];
@@ -1068,19 +1022,7 @@ export function App() {
         formattedTime={formatTime(seconds)}
         onAddGoal={addGoal}
         onEditScore={(index) => matchCreated && setGoalPrompt({ kind: "remove", id: Date.now(), index })}
-        onToggleClock={() =>
-          setRunning((current) => {
-            const next = !current;
-            if (next) {
-              setStartedAt(Date.now() - seconds * 1000);
-              clockStartedAtRef.current = performance.now() - seconds * 1000;
-            } else {
-              setStartedAt(undefined);
-              clockStartedAtRef.current = undefined;
-            }
-            return next;
-          })
-        }
+        onToggleClock={toggleClock}
         onEndMatch={() => setEndMatchOpen(true)}
         onNewMatch={openNewMatch}
         onOpenTeams={openTeamSettings}
