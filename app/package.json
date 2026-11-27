@@ -5,12 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prepare-sites-build.mjs",
+    "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tests/analytics.test.mjs tests/exercise.test.mjs tests/exercise-share.test.mjs tests/export.test.mjs tests/formation.test.mjs tests/match-logic.test.mjs tests/match-stats.test.mjs tests/scheduled-date.test.mjs tests/sports.test.mjs tests/storage.test.mjs tests/safe-storage.test.mjs tests/sites-worker.test.mjs tests/vercel-config.test.mjs",
+    "test": "node --experimental-strip-types --test tests/analytics.test.mjs tests/exercise.test.mjs tests/exercise-share.test.mjs tests/export.test.mjs tests/formation.test.mjs tests/match-logic.test.mjs tests/match-stats.test.mjs tests/scheduled-date.test.mjs tests/sports.test.mjs tests/storage.test.mjs tests/safe-storage.test.mjs tests/vercel-config.test.mjs",
     "check": "npm run typecheck && npm test && npm run build",
-    "preview": "vite preview",
-    "test:sites": "node --test tests/sites-worker.test.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@react-three/fiber": "^9.7.0",

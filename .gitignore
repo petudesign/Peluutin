@@ -5,7 +5,6 @@ app/.env.*
 !app/.env.example
 app/outputs/
 app/.tmp-spreadsheet/
-app/.openai/
 app/implementation-*.png
 app/design-*.png
 app/design-qa.md

@@ -14,6 +14,10 @@ npm run check
 
 `npm run check` runs strict TypeScript checking, unit tests and a production build.
 
+## Deployment
+
+Peluutin is deployed on Vercel. The configuration is the repository root `vercel.json`: it builds `app/`, proxies PostHog through `/rinki`, and sets the Content Security Policy and other security headers.
+
 ## Structure
 
 - `src/components/` contains shared UI components.
